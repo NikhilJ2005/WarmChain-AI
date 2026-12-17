@@ -240,3 +240,19 @@ export async function rawClaim(taskId: string, version: number, actor: string) {
     return { actor, status: err.status, code: err.code, ms: Math.round(performance.now() - t0) };
   }
 }
+
+// ---------- demo reset ----------
+
+export type ResetSummary = {
+  scenario: string;
+  deleted: Record<string, number>;
+  seeded: { lots: number; requests: number };
+};
+
+/** Demo-only: the key is typed by the presenter and never built into the site. */
+export const resetDemo = (scenario: "winter-night" | "empty", demoKey: string) =>
+  request<ResetSummary>("/admin/reset", {
+    method: "POST",
+    body: JSON.stringify({ scenario }),
+    headers: { "X-Demo-Key": demoKey },
+  });

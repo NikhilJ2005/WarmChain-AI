@@ -1,3 +1,4 @@
+import { DemoControls } from "@/components/DemoControls";
 import { SystemStatus } from "@/components/SystemStatus";
 
 export default function DashboardPage() {
@@ -11,6 +12,7 @@ export default function DashboardPage() {
         </p>
       </div>
       <SystemStatus />
+      <DemoControls />
     </div>
   );
 }

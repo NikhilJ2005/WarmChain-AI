@@ -14,6 +14,11 @@ Parameters:
     Type: String
     Default: "*"
     Description: Comma-separated browser origins allowed to call the API (set to the Amplify URL after the first deploy).
+  DemoResetKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Shared key for POST /admin/reset (12+ characters). Empty disables reset. Never commit it.
   BedrockModelId:
     Type: String
     Default: ""
@@ -87,7 +92,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins: !Split [",", !Ref CorsOrigins]
         AllowMethods: [GET, POST, PATCH, OPTIONS]
-        AllowHeaders: [content-type, idempotency-key, x-actor]
+        AllowHeaders: [content-type, idempotency-key, x-actor, x-demo-key]
         ExposeHeaders: [idempotent-replayed]
         MaxAge: 600
 
@@ -106,6 +111,7 @@ Resources:
           TABLE_OPERATIONS: !Ref OperationsTable
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           CORS_ORIGINS: !Ref CorsOrigins
+          DEMO_RESET_KEY: !Ref DemoResetKey
       # Least privilege: CRUD (incl. TransactWriteItems' per-item actions and
       # ConditionCheckItem) on these four tables only.
       Policies:

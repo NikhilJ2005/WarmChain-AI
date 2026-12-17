@@ -12,7 +12,7 @@ from mangum import Mangum
 
 from app.config import APP_VERSION, get_settings
 from app.errors import install_error_handlers
-from app.routers import catalog, donations, health, inventory, plans, requests, tasks
+from app.routers import admin, catalog, donations, health, inventory, plans, requests, tasks
 
 API_PREFIX = "/api/v1"
 
@@ -31,11 +31,11 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-        allow_headers=["Content-Type", "Idempotency-Key", "X-Actor"],
+        allow_headers=["Content-Type", "Idempotency-Key", "X-Actor", "X-Demo-Key"],
         expose_headers=["Idempotent-Replayed"],
     )
     install_error_handlers(app)
-    for module in (health, catalog, donations, inventory, requests, plans, tasks):
+    for module in (health, catalog, donations, inventory, requests, plans, tasks, admin):
         app.include_router(module.router, prefix=API_PREFIX)
     return app
 
