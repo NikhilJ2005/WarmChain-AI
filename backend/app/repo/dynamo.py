@@ -147,6 +147,29 @@ class Store:
             raise StoreUnavailable(str(exc)) from exc
         return items[:max_items]
 
+    def query_index(self, logical: str, index: str, key_name: str, key_value: str, max_items: int = 2000) -> list[dict[str, Any]]:
+        """All items whose index partition key equals key_value (bounded)."""
+        items: list[dict[str, Any]] = []
+        kwargs: dict[str, Any] = {
+            "TableName": self.table(logical),
+            "IndexName": index,
+            "KeyConditionExpression": "#k = :v",
+            "ExpressionAttributeNames": {"#k": key_name},
+            "ExpressionAttributeValues": {":v": {"S": key_value}},
+        }
+        try:
+            while len(items) < max_items:
+                res = self.client.query(**kwargs)
+                items.extend(from_item(i) for i in res.get("Items", []))
+                if "LastEvaluatedKey" not in res:
+                    break
+                kwargs["ExclusiveStartKey"] = res["LastEvaluatedKey"]
+        except ClientError as exc:
+            raise _translate(exc) from exc
+        except BotoCoreError as exc:
+            raise StoreUnavailable(str(exc)) from exc
+        return items[:max_items]
+
     def transact(self, writes: list[TxWrite]) -> None:
         """Commit all writes atomically, or raise TransactionCancelled with per-item reasons.
 
