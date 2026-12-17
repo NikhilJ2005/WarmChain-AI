@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  WarmChain AI - winter-relief coordination. FastAPI on Lambda behind an
+  HTTP API, four on-demand DynamoDB tables. One stack per stage.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedPattern: "[a-z0-9-]+"
+    Description: Suffix for resource names (warmchain-<stage>-*).
+  CorsOrigins:
+    Type: String
+    Default: "*"
+    Description: Comma-separated browser origins allowed to call the API (set to the Amplify URL after the first deploy).
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: Bedrock model or inference-profile ID for donation parsing (empty = AI intake disabled).
+
+Conditions:
+  HasBedrockModel: !Not [!Equals [!Ref BedrockModelId, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 28 # just under the HTTP API's 30 s integration limit
+
+Resources:
+  # ---------- DynamoDB: one table per entity, simple string keys ----------
+  InventoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub warmchain-${Stage}-inventory
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: lot_id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: lot_id, KeyType: HASH }
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub warmchain-${Stage}-requests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: request_id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: request_id, KeyType: HASH }
+
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub warmchain-${Stage}-tasks
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: task_id, AttributeType: S }
+        - { AttributeName: status, AttributeType: S }
+        - { AttributeName: created_at, AttributeType: S }
+      KeySchema:
+        - { AttributeName: task_id, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        # Volunteer board: "all OPEN tasks, oldest first" without a scan.
+        - IndexName: status-index
+          KeySchema:
+            - { AttributeName: status, KeyType: HASH }
+            - { AttributeName: created_at, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  OperationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub warmchain-${Stage}-operations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: operation_id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: operation_id, KeyType: HASH }
+
+  # ---------- API ----------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: !Split [",", !Ref CorsOrigins]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        AllowHeaders: [content-type, idempotency-key, x-actor]
+        ExposeHeaders: [idempotent-replayed]
+        MaxAge: 600
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub warmchain-${Stage}-api
+      CodeUri: backend/
+      Handler: app.main.handler
+      Environment:
+        Variables:
+          APP_STAGE: !Ref Stage
+          TABLE_INVENTORY: !Ref InventoryTable
+          TABLE_REQUESTS: !Ref RequestsTable
+          TABLE_TASKS: !Ref TasksTable
+          TABLE_OPERATIONS: !Ref OperationsTable
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          CORS_ORIGINS: !Ref CorsOrigins
+      # Least privilege: CRUD (incl. TransactWriteItems' per-item actions and
+      # ConditionCheckItem) on these four tables only.
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref InventoryTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref TasksTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref OperationsTable }
+        - !If
+          - HasBedrockModel
+          - Statement:
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource: "*"
+          - !Ref AWS::NoValue
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/warmchain-${Stage}-api
+      RetentionInDays: 14
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL for the frontend (NEXT_PUBLIC_API_BASE_URL).
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1
+  HealthUrl:
+    Description: Open this after deploy; every table should read ACTIVE.
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1/health

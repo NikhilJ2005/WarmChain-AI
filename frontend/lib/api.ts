@@ -1,0 +1,135 @@
+/** Typed client for the WarmChain API (base path /api/v1). */
+
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
+export type FieldError = { field: string; message: string };
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+
+  /** True when retrying the very same request (same Idempotency-Key) is the right move. */
+  get retryable(): boolean {
+    return this.status === 0 || this.status === 503;
+  }
+
+  get fieldErrors(): FieldError[] {
+    return (this.details?.fields as FieldError[] | undefined) ?? [];
+  }
+}
+
+export type MutationOptions = { actor: string; idempotencyKey: string };
+
+async function request<T>(path: string, init: RequestInit & { allowStatus?: number[] } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...init.headers },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the WarmChain API. Check your connection and try again.");
+  }
+  const body = await res.json().catch(() => null);
+  if (res.ok || init.allowStatus?.includes(res.status)) return body as T;
+  const err = body?.error;
+  throw new ApiError(res.status, err?.code ?? "HTTP_ERROR", err?.message ?? `Request failed (${res.status}).`, err?.details);
+}
+
+function mutate<T>(method: "POST" | "PATCH", path: string, body: unknown, opts: MutationOptions): Promise<T> {
+  return request<T>(path, {
+    method,
+    body: JSON.stringify(body),
+    headers: { "X-Actor": opts.actor, "Idempotency-Key": opts.idempotencyKey },
+  });
+}
+
+// ---------- types (mirror backend/app/schemas.py) ----------
+
+export type TableHealth = { name: string; status: string };
+export type Health = {
+  status: "ok" | "degraded";
+  version: string;
+  stage: string;
+  region: string;
+  database: { engine: string; endpoint: "aws" | "local"; ok: boolean; tables: Record<string, TableHealth> };
+  ai: { provider: string; configured: boolean; model_id: string | null; checked: boolean };
+};
+
+export type Catalog = {
+  item_types: string[];
+  priorities: string[];
+  collection_points: Record<string, string>;
+  shelters: Record<string, string>;
+  max_quantity: number;
+  max_donation_rows: number;
+};
+
+export type Lot = {
+  lot_id: string;
+  collection_point: string;
+  item_type: string;
+  accepted_qty: number;
+  available_qty: number;
+  reserved_qty: number;
+  delivered_qty: number;
+  source_ref?: string | null;
+  version: number;
+  created_at: string;
+};
+
+export type StockTotals = Pick<Lot, "accepted_qty" | "available_qty" | "reserved_qty" | "delivered_qty">;
+export type Inventory = {
+  lots: Lot[];
+  totals_by_item: Record<string, StockTotals>;
+  totals_by_point: Record<string, StockTotals>;
+};
+
+export type DonationRowInput = { collection_point: string; item_type: string; quantity: number; source_ref?: string };
+export type DonationConfirmed = { operation_id: string; lots: Lot[] };
+
+export type ShelterRequest = {
+  request_id: string;
+  shelter_id: string;
+  shelter_name: string;
+  item_type: string;
+  requested_qty: number;
+  reserved_qty: number;
+  delivered_qty: number;
+  remaining_need: number;
+  priority: "urgent" | "high" | "normal";
+  preferred_point?: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RequestCreateInput = {
+  shelter_id: string;
+  item_type: string;
+  requested_qty: number;
+  priority: string;
+  preferred_point?: string;
+};
+export type RequestUpdateInput = { expected_version: number; requested_qty?: number; priority?: string };
+
+// ---------- endpoints ----------
+
+/** Health returns 503 with a full body when degraded; both are valid answers. */
+export const getHealth = () => request<Health>("/health", { allowStatus: [503] });
+export const getCatalog = () => request<Catalog>("/catalog");
+export const getInventory = () => request<Inventory>("/inventory");
+export const confirmDonation = (rows: DonationRowInput[], o: MutationOptions) =>
+  mutate<DonationConfirmed>("POST", "/donations/confirm", { rows }, o);
+export const listRequests = () => request<{ requests: ShelterRequest[] }>("/requests");
+export const createRequest = (body: RequestCreateInput, o: MutationOptions) =>
+  mutate<ShelterRequest>("POST", "/requests", body, o);
+export const updateRequest = (id: string, body: RequestUpdateInput, o: MutationOptions) =>
+  mutate<ShelterRequest>("PATCH", `/requests/${id}`, body, o);

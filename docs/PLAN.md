@@ -7,6 +7,10 @@
 Source of truth for scope: `WarmChain_AI_Detailed_Execution_Plan.pdf` (v2.0).
 This file holds the **decisions that refine it** and the build order we follow.
 
+**Confirmed (17 Dec):** region **ap-southeast-2 (Sydney)**, fixed by the event account · solo builder, 25+ hours available · AWS account, CLI login and
+Bedrock access ready · deployed on AWS (SAM: Lambda + HTTP API + DynamoDB, Amplify Hosting)
+· Python/FastAPI backend + Next.js/Tailwind frontend · full scope including AI intake.
+
 ---
 
 ## 1. What judges score (and what we show for each)
@@ -32,12 +36,16 @@ If the video doesn't show it, it doesn't count.
 |---|---|---|
 | D1 | **Deploy on AWS from Day 1**: FastAPI on **Lambda** (Mangum adapter) behind **API Gateway HTTP API**, Next.js **static export** on **Amplify Hosting** | The brief names Amplify/Lambda/DynamoDB. A deployed walking skeleton on Day 1 means no deployment surprise on Sunday. Same FastAPI code runs locally with `uvicorn`. |
 | D2 | **Infrastructure as code: one AWS SAM `template.yaml`** (tables, function, API, IAM least-privilege) | A reproducible `sam deploy` is a strong engineering signal and makes cleanup trivial. |
-| D3 | **Bedrock Converse API with a tool schema** for structured extraction (no Strands) | One read-only extraction call doesn't need an agent framework. Fewer dependencies, the same AWS story. Model ID comes from config (`BEDROCK_MODEL_ID`). |
+| D3 | **Claude Haiku 5.5 on Bedrock** (official Anthropic Python SDK Bedrock client, structured output against a strict schema) for extraction, with no Strands | One small read-only extraction call doesn't need an agent framework or a large model. Haiku is fast enough to stay well inside the API timeout and looks good on video. Model ID comes from config (`BEDROCK_MODEL_ID`). If Haiku fails our sample messages, the fallback is Sonnet 5.5. |
 | D4 | **Four tables, as in the PDF**, plus **one GSI**: `tasks` by `status` | Simple to explain. Cross-table `TransactWriteItems` works. The GSI shows access-pattern thinking without single-table complexity. |
 | D5 | **Polling (5 s)** on Tasks and Dashboard, with no WebSockets or AppSync | Time-tested. It is enough to show "a shelter's need changed mid-route". |
 | D6 | **Demand reduction UX**: reductions below `reserved + delivered` are rejected with an actionable 409 that offers **"Cancel unclaimed task(s) for this request"** | Turns the brief's "needs change mid-route" problem into a visible, safe workflow. In-flight (claimed/collected) goods are never silently released. |
 | D7 | **Test layers:** pure allocator unit tests → service tests on **moto** (it supports conditional writes and transactions) → **real-DynamoDB concurrency harness** against the deployed API | Unit and mock tests prove the logic. Only the real run proves concurrency, and its JSON output is committed as evidence. |
 | D8 | **Demo personas, no auth**, plus a protected `POST /admin/reset` (shared demo key) that reseeds synthetic data | Public URL stays demo-able; auth is explicitly out of scope and documented as such. |
+| D9 | **Fixed synthetic catalog**: items blanket/jacket/sweater, points Central/North, shelters A/B/C | Strict validation and a repeatable demo (decided 17 Dec). |
+| D10 | **Roles enforced from Milestone B** via `X-Actor: organizer:<id>` or `volunteer:<id>`; every receipt records the actor | Demo personas, not production auth. |
+| D11 | **Donations and Requests screens ship with Milestone B**, not all on Saturday | Lowers Saturday risk; real data is clickable on AWS early. |
+| D12 | **One lot per confirmed donation row** | Keeps provenance; the allocator and the audit log can name the exact lot. |
 
 Everything else in the PDF stands: the invariants, the transaction contracts (§6), the API contract (§7), the test plan T01–T12, and the hard-stop rules.
 
@@ -89,7 +97,8 @@ backend/
   tests/{unit, service}/
   pyproject.toml
 frontend/            Next.js (output: 'export'), typed API client, 5 screens
-infra/template.yaml  SAM: 4 tables + GSI, Lambda, HTTP API, IAM
+template.yaml        SAM: 4 tables + GSI, Lambda, HTTP API, IAM (repo root)
+amplify.yml          Amplify Hosting build for frontend/
 scripts/{seed.py, concurrency_harness.py}
 docs/{PLAN.md, ARCHITECTURE.md, EVIDENCE.md, DEMO_SCRIPT.md}
 .env.example  Makefile  README.md

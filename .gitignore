@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# SAM
+.aws-sam/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# Local config and secrets: never commit
+.env
+.env.*
+!.env.example
+frontend/.env.local
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
