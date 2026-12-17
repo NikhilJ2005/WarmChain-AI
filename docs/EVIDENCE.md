@@ -73,3 +73,22 @@ Gate status: **passed**. The deployed API reads real DynamoDB tables in AWS (not
 - Bugs found by the browser run and fixed: a conflict message vanished when the task left the current filter
   (now page-level); the race-test "release" targeted the newly selected task (now remembers the raced task).
 - **Pending:** redeploy, then run the harness against AWS (20 trials).
+
+## 2026-12-17: Concurrency proof on AWS (live API, real DynamoDB, ap-southeast-2)
+
+Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out docs/evidence/concurrency-aws-20261217T1307Z.json`
+(target reported by /health: `database_endpoint: aws`, region `ap-southeast-2`, stage `dev`).
+
+| Race | Trials | Passed | Outcome |
+|---|---|---|---|
+| Two volunteers claim one OPEN task at the same instant | 20 | **20** | Every trial: exactly one 200 and one 409 `TASK_ALREADY_CLAIMED`; stored owner = winner in 20/20. Winners split race-a 9 / race-b 11, so neither side is favoured by request order. |
+| Two approvals for the last unit of a lot at the same instant | 20 | **20** | Every trial: exactly one 201 and one 409 `INSUFFICIENT_STOCK`; lot ends available 0 / reserved 1 every time (never negative, never double-reserved). |
+| `GET /integrity` after all trials | n/a | **ok** | 0 violations across 43 lots, 5 requests, 40 tasks (whole dev table, including earlier data). |
+
+- Requests in each pair were released by a thread barrier: start spread median 0.6 ms, max 1.6 ms.
+- Observed client latency per claim from the non-Australian test client: median ~750 ms (cross-continent).
+  Not a performance claim.
+- Raw per-trial results: [`docs/evidence/concurrency-aws-20261217T1307Z.json`](evidence/concurrency-aws-20261217T1307Z.json).
+- Live smoke test (`scripts/smoke_live.py`) also passed 12/12 on the Milestone D deployment.
+- Synthetic data added: 40 one-unit jacket lots tagged `harness`, 2 large jacket requests, 40 tasks.
+  It will be cleared by the demo reset (Milestone G).
