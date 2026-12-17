@@ -7,7 +7,7 @@
 Source of truth for scope: `WarmChain_AI_Detailed_Execution_Plan.pdf` (v2.0).
 This file holds the **decisions that refine it** and the build order we follow.
 
-**Confirmed (17 Dec):** solo builder, 25+ hours available · AWS account, CLI login and
+**Confirmed (17 Dec):** region **ap-southeast-2 (Sydney)**, fixed by the event account · solo builder, 25+ hours available · AWS account, CLI login and
 Bedrock access ready · deployed on AWS (SAM: Lambda + HTTP API + DynamoDB, Amplify Hosting)
 · Python/FastAPI backend + Next.js/Tailwind frontend · full scope including AI intake.
 
@@ -93,7 +93,8 @@ backend/
   tests/{unit, service}/
   pyproject.toml
 frontend/            Next.js (output: 'export'), typed API client, 5 screens
-infra/template.yaml  SAM: 4 tables + GSI, Lambda, HTTP API, IAM
+template.yaml        SAM: 4 tables + GSI, Lambda, HTTP API, IAM (repo root)
+amplify.yml          Amplify Hosting build for frontend/
 scripts/{seed.py, concurrency_harness.py}
 docs/{PLAN.md, ARCHITECTURE.md, EVIDENCE.md, DEMO_SCRIPT.md}
 .env.example  Makefile  README.md
