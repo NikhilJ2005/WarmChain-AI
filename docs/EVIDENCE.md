@@ -56,3 +56,20 @@ Gate status: **passed**. The deployed API reads real DynamoDB tables in AWS (not
 - Browser run: plan showed 120 available / 150 needed / 30 short; approved the urgent line; a demand
   edit made the next approval fail with `STALE_PLAN` and the plan refreshed (now 50 short); Approve all
   approved 2 more lines. Final: lot 0 available / 120 reserved; tasks 60 + 40 + 20; **0 invariant violations**.
+
+## 2026-12-17: Milestone D (local, moto-backed DynamoDB)
+
+- Backend tests: **80 passed**: full lifecycle (reserved becomes delivered on lot and request), second claim
+  from a stale view gives 409 `TASK_ALREADY_CLAIMED` with the owner unchanged (T05, sequential), invalid
+  transitions rejected (T07), cancel before pickup restores stock exactly once and the cancelled task cannot
+  be claimed (T08), release, redirect of a collected task when a shelter's need drops mid-route, redirect
+  guards, and `/integrity` detecting a corrupted balance.
+- Harness dry run against the local API (`database_endpoint: local`, **not** a concurrency proof):
+  5/5 claim races and 5/5 approval races passed; integrity ok.
+- Browser run with two volunteer windows: V1 claimed; V2 (stale view) clicking Claim on the same bundle saw
+  "Already taken: this task is CLAIMED by v1"; V1 collected and delivered; race test 5 volunteers gave exactly
+  1 winner; winner released; organizer cancelled an open task. Final integrity ok
+  (DELIVERED 1, OPEN 1, CANCELLED 1).
+- Bugs found by the browser run and fixed: a conflict message vanished when the task left the current filter
+  (now page-level); the race-test "release" targeted the newly selected task (now remembers the raced task).
+- **Pending:** redeploy, then run the harness against AWS (20 trials).
