@@ -43,3 +43,16 @@ Gate status: **passed**. The deployed API reads real DynamoDB tables in AWS (not
   the demo reset in Milestone G.
 - Observed from the independent non-Australian client: ~0.7–1.1 s per call (cross-continent round
   trips plus a receipt read and a transaction). Not a performance claim.
+
+## 2026-12-17: Milestone C (local, moto-backed DynamoDB)
+
+- Backend tests: **68 passed**. Planner (T02): PDF scenario 120 vs 60/40/50 gives 60/40/20 and 30 short;
+  shuffled inputs give an identical plan; item mismatch never allocates; **300 randomized scenarios** check
+  no lot over-allocated, no request over-filled, items always match, planned + unmet = need.
+  Approvals (T03, T04): available moves to reserved and exactly one OPEN task; replay does not double
+  reserve; stale plan after a demand edit gives 409 `STALE_PLAN`; a competing approval for exhausted
+  stock gives 409 `INSUFFICIENT_STOCK` with no over-reservation; two approvals from one large lot both
+  succeed. The invariant checker reports **zero violations** after every approval scenario.
+- Browser run: plan showed 120 available / 150 needed / 30 short; approved the urgent line; a demand
+  edit made the next approval fail with `STALE_PLAN` and the plan refreshed (now 50 short); Approve all
+  approved 2 more lines. Final: lot 0 available / 120 reserved; tasks 60 + 40 + 20; **0 invariant violations**.

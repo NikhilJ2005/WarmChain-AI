@@ -133,3 +133,68 @@ export const createRequest = (body: RequestCreateInput, o: MutationOptions) =>
   mutate<ShelterRequest>("POST", "/requests", body, o);
 export const updateRequest = (id: string, body: RequestUpdateInput, o: MutationOptions) =>
   mutate<ShelterRequest>("PATCH", `/requests/${id}`, body, o);
+
+// ---------- planning, approval, tasks ----------
+
+export type PlanLine = {
+  request_id: string;
+  shelter_id: string;
+  shelter_name: string;
+  priority: "urgent" | "high" | "normal";
+  lot_id: string;
+  item_type: string;
+  quantity: number;
+  collection_point: string;
+  from_preferred_point: boolean | null;
+  request_version: number;
+  lot_version: number;
+};
+export type Shortage = {
+  request_id: string;
+  shelter_id: string;
+  shelter_name: string;
+  priority: string;
+  item_type: string;
+  unmet_qty: number;
+};
+export type ItemSummary = { available: number; needed: number; planned: number; unmet: number };
+export type PlanView = {
+  lines: PlanLine[];
+  shortages: Shortage[];
+  planned_units: number;
+  unmet_units: number;
+  by_item: Record<string, ItemSummary>;
+  generated_at: string;
+};
+
+export type TaskStatus = "OPEN" | "CLAIMED" | "COLLECTED" | "DELIVERED" | "CANCELLED";
+export type Task = {
+  task_id: string;
+  status: TaskStatus;
+  lot_id: string;
+  request_id: string;
+  item_type: string;
+  quantity: number;
+  collection_point: string;
+  shelter_id: string;
+  shelter_name: string;
+  volunteer_id?: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ApproveInput = { lot_id: string; request_id: string; quantity: number; expected_request_version: number };
+export type ApprovalResult = { operation_id: string; task: Task; lot: Lot; request: ShelterRequest };
+
+export const getPlan = () => request<PlanView>("/plans", { method: "POST" });
+export const approveLine = (body: ApproveInput, o: MutationOptions) =>
+  mutate<ApprovalResult>("POST", "/allocations/approve", body, o);
+export const listTasks = () => request<{ tasks: Task[] }>("/tasks");
+
+export const lineToApproval = (l: PlanLine): ApproveInput => ({
+  lot_id: l.lot_id,
+  request_id: l.request_id,
+  quantity: l.quantity,
+  expected_request_version: l.request_version,
+});

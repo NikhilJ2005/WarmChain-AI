@@ -7,8 +7,8 @@ accurate when two volunteers claim the same bundle, or a shelter's needs change 
 WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
 validated, version-checked transaction can change stock.
 
-> Status: **Milestone B** (donations, inventory, shelter requests) is done. Allocation, approvals and the volunteer task flow
-> come next (see [`docs/PLAN.md`](docs/PLAN.md)).
+> Status: **Milestone C** (planner and atomic approvals) is done. The volunteer task flow (claim, collect, deliver, cancel)
+> comes next (see [`docs/PLAN.md`](docs/PLAN.md)).
 
 ## Architecture
 
@@ -115,7 +115,10 @@ Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one e
 | `GET /inventory` | ✅ Lots + totals by item and point, aggregated from lot records |
 | `POST /requests`, `GET /requests[/{id}]` | ✅ Create (organizer); list in allocation order |
 | `PATCH /requests/{id}` | ✅ `expected_version` required; never below reserved + delivered |
-| Plans, approvals, tasks, dashboard, audit | Milestones C–E |
+| `POST /plans` | ✅ Deterministic allocation preview with shortages; writes nothing |
+| `POST /allocations/approve` | ✅ One transaction: lot available→reserved, request reserved, one OPEN task, receipt |
+| `GET /tasks` | ✅ Delivery tasks; `?status=` served by the status GSI |
+| Claim, collect, deliver, cancel, dashboard, audit | Milestones D–E |
 
 **Every change** needs two headers: `X-Actor` (a demo persona such as `organizer:demo` or `volunteer:v1`) and
 `Idempotency-Key` (a UUID per intended action). The change and its receipt commit in one DynamoDB transaction.
