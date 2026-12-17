@@ -30,3 +30,16 @@ Gate status: **passed**. The deployed API reads real DynamoDB tables in AWS (not
   `STALE_VERSION`; volunteer persona cannot add. Final store: 2 lots, 3 requests, **6 receipts**
   (1 donation, 3 creates, 2 successful edits). The rejected stale edit left no receipt.
 - Not yet run against AWS: redeploy (`sam build`, `sam deploy`) and repeat on the live API.
+
+## 2026-12-17: Milestone B on AWS (live API, ap-southeast-2)
+
+- Redeployed with `sam build` and `sam deploy`. `python scripts/smoke_live.py <ApiBaseUrl>`: **12/12 checks passed** against
+  real DynamoDB: health `endpoint: aws`; fractional quantity 422; volunteer 403; donation 201; same key
+  replayed (`Idempotent-Replayed: true`) not reapplied; same key + different payload 409; stock grew by
+  exactly 1 across three attempts; request created; versioned edit to v2; stale edit 409 `STALE_VERSION`
+  and wrote nothing.
+- Synthetic data left on the dev stack: two 1-unit sweater lots tagged `smoke-test` (an earlier run of
+  the script was cut short after its donation step) and one 2-unit request for shelter C. Cleared by
+  the demo reset in Milestone G.
+- Observed from the independent non-Australian client: ~0.7–1.1 s per call (cross-continent round
+  trips plus a receipt read and a transaction). Not a performance claim.
