@@ -1,6 +1,6 @@
 # ❄️ WarmChain AI
 
-**Turn a pile of donated blankets and jackets into confirmed, tracked deliveries to winter shelters.**
+**Turn a pile of donated blankets and jackets into confirmed, tracked deliveries to various  winter shelters.**
 
 Built for **AWS Winter Hacks 2026** (brief: *Blanket Run*). The hard part of the brief is keeping stock
 accurate when two volunteers claim the same bundle, or a shelter's needs change mid-route.
