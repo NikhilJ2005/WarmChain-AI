@@ -7,6 +7,10 @@
 Source of truth for scope: `WarmChain_AI_Detailed_Execution_Plan.pdf` (v2.0).
 This file holds the **decisions that refine it** and the build order we follow.
 
+**Confirmed (17 Dec):** solo builder, 25+ hours available · AWS account, CLI login and
+Bedrock access ready · deployed on AWS (SAM: Lambda + HTTP API + DynamoDB, Amplify Hosting)
+· Python/FastAPI backend + Next.js/Tailwind frontend · full scope including AI intake.
+
 ---
 
 ## 1. What judges score (and what we show for each)
