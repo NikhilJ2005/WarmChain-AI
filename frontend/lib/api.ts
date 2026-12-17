@@ -35,7 +35,7 @@ async function request<T>(path: string, init: RequestInit & { allowStatus?: numb
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the WarmChain API. Check your connection and try again.");
+    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the WarmChain API at ${API_BASE_URL}. Check your connection, or the NEXT_PUBLIC_API_BASE_URL setting.`);
   }
   const body = await res.json().catch(() => null);
   if (res.ok || init.allowStatus?.includes(res.status)) return body as T;
