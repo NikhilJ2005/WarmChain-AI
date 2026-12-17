@@ -27,7 +27,7 @@ export function SystemStatus() {
   const load = useCallback(async () => {
     setState({ kind: "loading" });
     try {
-      const { data } = await getHealth();
+      const data = await getHealth();
       setState({ kind: "ready", health: data, checkedAt: new Date() });
     } catch (e) {
       setState({ kind: "error", message: e instanceof ApiError ? e.message : "Unexpected error." });

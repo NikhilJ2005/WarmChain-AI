@@ -16,3 +16,17 @@ identifiers are omitted.
   call. Health makes four `DescribeTable` calls; this is not a performance claim.
 
 Gate status: **passed**. The deployed API reads real DynamoDB tables in AWS (not mock-only).
+
+## 2026-12-17: Milestone B (local, moto-backed DynamoDB)
+
+- Backend tests: **43 passed** (`make test`): valid/invalid intake (T01, 10 invalid-row cases incl.
+  0, -5, 1.5, "35", true, unknown item/point, extra field; none write anything), duplicate retry (T06:
+  same key replays, different payload 409), demand edits (T09: stale version 409, reduction below
+  reserved + delivered 409 with the minimum), runner races (same-key race answered from the winner's
+  receipt, bounded retry on TransactionConflict, unexpected cancellation → 503).
+- Browser run (Playwright, static build → local API → moto server): fractional quantity blocked in the
+  UI; 120 blankets + 12 jackets confirmed in one transaction; requests A urgent 60 / B high 40 / C
+  normal 50 listed A, B, C (total 150); C edited 50→70; a concurrent edit made the UI's save fail with
+  `STALE_VERSION`; volunteer persona cannot add. Final store: 2 lots, 3 requests, **6 receipts**
+  (1 donation, 3 creates, 2 successful edits). The rejected stale edit left no receipt.
+- Not yet run against AWS: redeploy (`sam build`, `sam deploy`) and repeat on the live API.

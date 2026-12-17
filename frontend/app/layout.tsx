@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppHeader } from "@/components/AppHeader";
+import { PersonaProvider } from "@/lib/persona";
 
 export const metadata: Metadata = {
   title: "WarmChain AI",
@@ -12,8 +13,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body className="min-h-screen">
-        <AppHeader />
-        <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+        <PersonaProvider>
+          <AppHeader />
+          <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+        </PersonaProvider>
       </body>
     </html>
   );

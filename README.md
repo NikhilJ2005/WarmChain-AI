@@ -7,8 +7,8 @@ accurate when two volunteers claim the same bundle, or a shelter's needs change 
 WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
 validated, version-checked transaction can change stock.
 
-> Status: **Milestone A (foundation)**. The deployable skeleton is done; the workflow is being built milestone by
-> milestone (see [`docs/PLAN.md`](docs/PLAN.md)).
+> Status: **Milestone B** (donations, inventory, shelter requests) is done. Allocation, approvals and the volunteer task flow
+> come next (see [`docs/PLAN.md`](docs/PLAN.md)).
 
 ## Architecture
 
@@ -109,8 +109,18 @@ Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one e
 
 | Endpoint | Status |
 |---|---|
-| `GET /health` | ✅ real DynamoDB table status; AI configuration reported, not called |
-| Donations, inventory, requests, plans, approvals, tasks, dashboard, audit | Milestones B–E |
+| `GET /health` | ✅ Real DynamoDB table status; AI configuration reported, not called |
+| `GET /catalog` | ✅ Fixed synthetic item types, collection points, shelters, priorities |
+| `POST /donations/confirm` | ✅ One lot per row; all rows + receipt in one transaction (organizer) |
+| `GET /inventory` | ✅ Lots + totals by item and point, aggregated from lot records |
+| `POST /requests`, `GET /requests[/{id}]` | ✅ Create (organizer); list in allocation order |
+| `PATCH /requests/{id}` | ✅ `expected_version` required; never below reserved + delivered |
+| Plans, approvals, tasks, dashboard, audit | Milestones C–E |
+
+**Every change** needs two headers: `X-Actor` (a demo persona such as `organizer:demo` or `volunteer:v1`) and
+`Idempotency-Key` (a UUID per intended action). The change and its receipt commit in one DynamoDB transaction.
+Retrying with the same key and payload returns the original result (header `Idempotent-Replayed: true`) without
+applying it twice; the same key with a different payload is a 409.
 
 ## AI tools used
 
