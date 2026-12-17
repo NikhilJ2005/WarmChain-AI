@@ -7,8 +7,8 @@ accurate when two volunteers claim the same bundle, or a shelter's needs change 
 WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
 validated, version-checked transaction can change stock.
 
-> Status: **Milestone B** (donations, inventory, shelter requests) is done. Allocation, approvals and the volunteer task flow
-> come next (see [`docs/PLAN.md`](docs/PLAN.md)).
+> Status: **Milestone D** (volunteer task flow, redirect, race test, concurrency harness) is done. The dashboard, audit
+> screen and AI donation parsing come next (see [`docs/PLAN.md`](docs/PLAN.md)).
 
 ## Architecture
 
@@ -115,7 +115,26 @@ Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one e
 | `GET /inventory` | ✅ Lots + totals by item and point, aggregated from lot records |
 | `POST /requests`, `GET /requests[/{id}]` | ✅ Create (organizer); list in allocation order |
 | `PATCH /requests/{id}` | ✅ `expected_version` required; never below reserved + delivered |
-| Plans, approvals, tasks, dashboard, audit | Milestones C–E |
+| `POST /plans` | ✅ Deterministic allocation preview with shortages; writes nothing |
+| `POST /allocations/approve` | ✅ One transaction: lot available→reserved, request reserved, one OPEN task, receipt |
+| `GET /tasks` | ✅ Delivery tasks; `?status=` served by the status GSI |
+| `POST /tasks/{id}/claim` | ✅ OPEN → CLAIMED; exactly one concurrent claim wins, others get 409 `TASK_ALREADY_CLAIMED` |
+| `POST /tasks/{id}/release` | ✅ Volunteer returns their own claim before pickup; stock stays reserved |
+| `POST /tasks/{id}/collect`, `/deliver` | ✅ Deliver moves reserved → delivered on lot and request in one transaction |
+| `POST /tasks/{id}/cancel` | ✅ Organizer, before pickup only; reserved → available |
+| `POST /tasks/{id}/redirect` | ✅ Organizer moves an in-flight task to another shelter that still needs the same item |
+| `GET /integrity` | ✅ Recomputes every balance invariant from stored records |
+| Dashboard, audit | Milestone E |
+
+## Proving concurrency safety
+
+```bash
+python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out docs/evidence/concurrency.json
+```
+
+Each trial fires two claims for one task, and two approvals for one last unit, at the same instant (threads released by a
+barrier). It then checks what was persisted: exactly one winner, the stored owner is the winner, the lot never goes
+negative, and `GET /integrity` reports zero violations.
 
 **Every change** needs two headers: `X-Actor` (a demo persona such as `organizer:demo` or `volunteer:v1`) and
 `Idempotency-Key` (a UUID per intended action). The change and its receipt commit in one DynamoDB transaction.

@@ -46,6 +46,14 @@ If the video doesn't show it, it doesn't count.
 | D10 | **Roles enforced from Milestone B** via `X-Actor: organizer:<id>` or `volunteer:<id>`; every receipt records the actor | Demo personas, not production auth. |
 | D11 | **Donations and Requests screens ship with Milestone B**, not all on Saturday | Lowers Saturday risk; real data is clickable on AWS early. |
 | D12 | **One lot per confirmed donation row** | Keeps provenance; the allocator and the audit log can name the exact lot. |
+| D13 | **Planner lot order: oldest donation first** (FIFO by `created_at`, ties by lot ID) | Explainable and still deterministic. |
+| D14 | **Preferred point is a preference**: use it first, then fall back to other points; such lines are flagged | Matches the PDF; avoids artificial shortages. |
+| D15 | **Approve one line, plus "Approve all"**: repeat (re-plan, then approve the top line); each line is its own atomic transaction; stops at the first conflict | Same guarantees, faster demo; never approves from a stale plan. |
+| D16 | **Lot guard is `available_qty >= q`** (not the lot version); the request keeps the strict version check | Two approvals from one big lot both succeed when stock suffices; over-reservation stays impossible. |
+| D17 | **Volunteers may release their own claim** (CLAIMED → OPEN) before pickup; stock stays reserved | Realistic; avoids stuck claims without organizer action. |
+| D18 | **Organizer can redirect an in-flight task** (CLAIMED or COLLECTED) to another request for the same item with enough remaining need; one transaction moves the reservation | Directly answers "a shelter's needs change mid-route" without silently releasing collected goods. |
+| D19 | **Race test button** on the Tasks page: simultaneous claims from several personas; shows one winner | Makes the core guarantee visible on video. |
+| D20 | **Concurrency harness runs against the live AWS API** (20+ trials); results committed as evidence | Mocks cannot prove concurrency safety. |
 
 Everything else in the PDF stands: the invariants, the transaction contracts (§6), the API contract (§7), the test plan T01–T12, and the hard-stop rules.
 

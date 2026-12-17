@@ -43,3 +43,52 @@ Gate status: **passed**. The deployed API reads real DynamoDB tables in AWS (not
   the demo reset in Milestone G.
 - Observed from the independent non-Australian client: ~0.7–1.1 s per call (cross-continent round
   trips plus a receipt read and a transaction). Not a performance claim.
+
+## 2026-12-17: Milestone C (local, moto-backed DynamoDB)
+
+- Backend tests: **68 passed**. Planner (T02): PDF scenario 120 vs 60/40/50 gives 60/40/20 and 30 short;
+  shuffled inputs give an identical plan; item mismatch never allocates; **300 randomized scenarios** check
+  no lot over-allocated, no request over-filled, items always match, planned + unmet = need.
+  Approvals (T03, T04): available moves to reserved and exactly one OPEN task; replay does not double
+  reserve; stale plan after a demand edit gives 409 `STALE_PLAN`; a competing approval for exhausted
+  stock gives 409 `INSUFFICIENT_STOCK` with no over-reservation; two approvals from one large lot both
+  succeed. The invariant checker reports **zero violations** after every approval scenario.
+- Browser run: plan showed 120 available / 150 needed / 30 short; approved the urgent line; a demand
+  edit made the next approval fail with `STALE_PLAN` and the plan refreshed (now 50 short); Approve all
+  approved 2 more lines. Final: lot 0 available / 120 reserved; tasks 60 + 40 + 20; **0 invariant violations**.
+
+## 2026-12-17: Milestone D (local, moto-backed DynamoDB)
+
+- Backend tests: **80 passed**: full lifecycle (reserved becomes delivered on lot and request), second claim
+  from a stale view gives 409 `TASK_ALREADY_CLAIMED` with the owner unchanged (T05, sequential), invalid
+  transitions rejected (T07), cancel before pickup restores stock exactly once and the cancelled task cannot
+  be claimed (T08), release, redirect of a collected task when a shelter's need drops mid-route, redirect
+  guards, and `/integrity` detecting a corrupted balance.
+- Harness dry run against the local API (`database_endpoint: local`, **not** a concurrency proof):
+  5/5 claim races and 5/5 approval races passed; integrity ok.
+- Browser run with two volunteer windows: V1 claimed; V2 (stale view) clicking Claim on the same bundle saw
+  "Already taken: this task is CLAIMED by v1"; V1 collected and delivered; race test 5 volunteers gave exactly
+  1 winner; winner released; organizer cancelled an open task. Final integrity ok
+  (DELIVERED 1, OPEN 1, CANCELLED 1).
+- Bugs found by the browser run and fixed: a conflict message vanished when the task left the current filter
+  (now page-level); the race-test "release" targeted the newly selected task (now remembers the raced task).
+- **Pending:** redeploy, then run the harness against AWS (20 trials).
+
+## 2026-12-17: Concurrency proof on AWS (live API, real DynamoDB, ap-southeast-2)
+
+Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out docs/evidence/concurrency-aws-20261217T1307Z.json`
+(target reported by /health: `database_endpoint: aws`, region `ap-southeast-2`, stage `dev`).
+
+| Race | Trials | Passed | Outcome |
+|---|---|---|---|
+| Two volunteers claim one OPEN task at the same instant | 20 | **20** | Every trial: exactly one 200 and one 409 `TASK_ALREADY_CLAIMED`; stored owner = winner in 20/20. Winners split race-a 9 / race-b 11, so neither side is favoured by request order. |
+| Two approvals for the last unit of a lot at the same instant | 20 | **20** | Every trial: exactly one 201 and one 409 `INSUFFICIENT_STOCK`; lot ends available 0 / reserved 1 every time (never negative, never double-reserved). |
+| `GET /integrity` after all trials | n/a | **ok** | 0 violations across 43 lots, 5 requests, 40 tasks (whole dev table, including earlier data). |
+
+- Requests in each pair were released by a thread barrier: start spread median 0.6 ms, max 1.6 ms.
+- Observed client latency per claim from the non-Australian test client: median ~750 ms (cross-continent).
+  Not a performance claim.
+- Raw per-trial results: [`docs/evidence/concurrency-aws-20261217T1307Z.json`](evidence/concurrency-aws-20261217T1307Z.json).
+- Live smoke test (`scripts/smoke_live.py`) also passed 12/12 on the Milestone D deployment.
+- Synthetic data added: 40 one-unit jacket lots tagged `harness`, 2 large jacket requests, 40 tasks.
+  It will be cleared by the demo reset (Milestone G).

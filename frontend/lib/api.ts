@@ -133,3 +133,110 @@ export const createRequest = (body: RequestCreateInput, o: MutationOptions) =>
   mutate<ShelterRequest>("POST", "/requests", body, o);
 export const updateRequest = (id: string, body: RequestUpdateInput, o: MutationOptions) =>
   mutate<ShelterRequest>("PATCH", `/requests/${id}`, body, o);
+
+// ---------- planning, approval, tasks ----------
+
+export type PlanLine = {
+  request_id: string;
+  shelter_id: string;
+  shelter_name: string;
+  priority: "urgent" | "high" | "normal";
+  lot_id: string;
+  item_type: string;
+  quantity: number;
+  collection_point: string;
+  from_preferred_point: boolean | null;
+  request_version: number;
+  lot_version: number;
+};
+export type Shortage = {
+  request_id: string;
+  shelter_id: string;
+  shelter_name: string;
+  priority: string;
+  item_type: string;
+  unmet_qty: number;
+};
+export type ItemSummary = { available: number; needed: number; planned: number; unmet: number };
+export type PlanView = {
+  lines: PlanLine[];
+  shortages: Shortage[];
+  planned_units: number;
+  unmet_units: number;
+  by_item: Record<string, ItemSummary>;
+  generated_at: string;
+};
+
+export type TaskStatus = "OPEN" | "CLAIMED" | "COLLECTED" | "DELIVERED" | "CANCELLED";
+export type Task = {
+  task_id: string;
+  status: TaskStatus;
+  lot_id: string;
+  request_id: string;
+  item_type: string;
+  quantity: number;
+  collection_point: string;
+  shelter_id: string;
+  shelter_name: string;
+  volunteer_id?: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ApproveInput = { lot_id: string; request_id: string; quantity: number; expected_request_version: number };
+export type ApprovalResult = { operation_id: string; task: Task; lot: Lot; request: ShelterRequest };
+
+export const getPlan = () => request<PlanView>("/plans", { method: "POST" });
+export const approveLine = (body: ApproveInput, o: MutationOptions) =>
+  mutate<ApprovalResult>("POST", "/allocations/approve", body, o);
+export const listTasks = () => request<{ tasks: Task[] }>("/tasks");
+
+export const lineToApproval = (l: PlanLine): ApproveInput => ({
+  lot_id: l.lot_id,
+  request_id: l.request_id,
+  quantity: l.quantity,
+  expected_request_version: l.request_version,
+});
+
+// ---------- task lifecycle & integrity ----------
+
+export type TaskAction = "claim" | "release" | "collect" | "deliver" | "cancel" | "redirect";
+export type TaskActionBody = {
+  expected_version: number;
+  reason?: string;
+  new_request_id?: string;
+  expected_new_request_version?: number;
+};
+export type TaskChangeResult = {
+  operation_id: string;
+  task: Task;
+  lot?: Lot;
+  request?: ShelterRequest;
+  previous_request?: ShelterRequest;
+};
+export type IntegrityReport = {
+  ok: boolean;
+  violations: string[];
+  lots: number;
+  requests: number;
+  tasks: number;
+  tasks_by_status: Record<string, number>;
+  checked_at: string;
+};
+
+export const taskAction = (taskId: string, action: TaskAction, body: TaskActionBody, o: MutationOptions) =>
+  mutate<TaskChangeResult>("POST", `/tasks/${taskId}/${action}`, body, o);
+export const getIntegrity = () => request<IntegrityReport>("/integrity");
+
+/** Raw claim used by the race test: returns status instead of throwing. */
+export async function rawClaim(taskId: string, version: number, actor: string) {
+  const t0 = performance.now();
+  try {
+    await taskAction(taskId, "claim", { expected_version: version }, { actor, idempotencyKey: crypto.randomUUID() });
+    return { actor, status: 200, code: "CLAIMED", ms: Math.round(performance.now() - t0) };
+  } catch (e) {
+    const err = e as ApiError;
+    return { actor, status: err.status, code: err.code, ms: Math.round(performance.now() - t0) };
+  }
+}

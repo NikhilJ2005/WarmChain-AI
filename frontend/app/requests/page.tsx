@@ -13,9 +13,13 @@ import {
   capitalize,
   quantityError,
 } from "@/components/ui";
+import { Planner } from "@/components/Planner";
+import { TasksTable } from "@/components/TasksTable";
 import {
   createRequest,
+  getPlan,
   listRequests,
+  listTasks,
   updateRequest,
   type Catalog,
   type RequestCreateInput,
@@ -30,18 +34,27 @@ import { useOperation } from "@/lib/useOperation";
 export default function RequestsPage() {
   const { data: catalog, error: catalogError } = useCatalog();
   const [editing, setEditing] = useState<string | null>(null);
-  const list = useApiData(listRequests, { pollMs: 5_000, paused: editing !== null });
+  const [approving, setApproving] = useState(false);
+  const paused = editing !== null || approving;
+  const list = useApiData(listRequests, { pollMs: 5_000, paused });
+  const plan = useApiData(getPlan, { pollMs: 5_000, paused });
+  const tasks = useApiData(listTasks, { pollMs: 5_000, paused });
+  const reloadAll = () => {
+    void list.reload();
+    void plan.reload();
+    void tasks.reload();
+  };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Shelter requests</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Requests &amp; planner</h1>
         <p className="mt-1 text-slate-600">
           What each shelter has asked for. The list is in the order stock will be allocated: priority, then oldest first.
         </p>
       </div>
       <ErrorAlert error={catalogError} />
-      {catalog && <CreateRequestForm catalog={catalog} onCreated={() => void list.reload()} />}
+      {catalog && <CreateRequestForm catalog={catalog} onCreated={reloadAll} />}
       {catalog && (
         <Card
           title="Outstanding demand"
@@ -60,10 +73,29 @@ export default function RequestsPage() {
               requests={list.data.requests}
               editing={editing}
               setEditing={setEditing}
-              onChanged={() => void list.reload()}
+              onChanged={reloadAll}
             />
           )}
           <p className="mt-3 text-xs text-slate-400">Updates every 5 seconds (paused while you edit).</p>
+        </Card>
+      )}
+      {catalog && (
+        <Planner
+          catalog={catalog}
+          plan={plan.data}
+          planError={plan.error}
+          reloadPlan={plan.reload}
+          onApproved={() => {
+            void list.reload();
+            void tasks.reload();
+          }}
+          setBusy={setApproving}
+        />
+      )}
+      {catalog && (
+        <Card title="Delivery tasks" actions={<Button variant="secondary" onClick={() => void tasks.reload()}>Refresh</Button>}>
+          <ErrorAlert error={tasks.error} />
+          {tasks.data && <TasksTable tasks={tasks.data.tasks} catalog={catalog} />}
         </Card>
       )}
     </div>

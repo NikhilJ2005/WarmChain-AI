@@ -15,6 +15,7 @@ export function useOperation<TInput, TResult>(fn: (input: TInput, key: string) =
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const last = useRef<{ payload: string; key: string } | null>(null);
+  const lastError = useRef<ApiError | null>(null);
 
   const run = useCallback(
     async (input: TInput): Promise<TResult | null> => {
@@ -24,6 +25,7 @@ export function useOperation<TInput, TResult>(fn: (input: TInput, key: string) =
       }
       setPending(true);
       setError(null);
+      lastError.current = null;
       try {
         const result = await fn(input, last.current.key);
         last.current = null;
@@ -31,6 +33,7 @@ export function useOperation<TInput, TResult>(fn: (input: TInput, key: string) =
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError(0, "UNEXPECTED", "Something went wrong.");
         if (!err.retryable) last.current = null;
+        lastError.current = err;
         setError(err);
         return null;
       } finally {
@@ -40,5 +43,8 @@ export function useOperation<TInput, TResult>(fn: (input: TInput, key: string) =
     [fn],
   );
 
-  return { run, pending, error, clearError: () => setError(null) };
+  /** The error from the most recent run, readable right after `await run(...)`. */
+  const getLastError = useCallback(() => lastError.current, []);
+
+  return { run, pending, error, getLastError, clearError: () => setError(null) };
 }

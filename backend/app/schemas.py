@@ -4,7 +4,7 @@ anything that fails here never reaches DynamoDB.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
@@ -141,3 +141,124 @@ class Catalog(BaseModel):
     shelters: dict[str, str]
     max_quantity: int
     max_donation_rows: int
+
+
+# ---------- planning & approval ----------
+
+
+class PlanLineView(BaseModel):
+    request_id: str
+    shelter_id: str
+    shelter_name: str
+    priority: Priority
+    lot_id: str
+    item_type: ItemType
+    quantity: int
+    collection_point: str
+    from_preferred_point: bool | None
+    request_version: int
+    lot_version: int
+
+
+class ShortageView(BaseModel):
+    request_id: str
+    shelter_id: str
+    shelter_name: str
+    priority: Priority
+    item_type: ItemType
+    unmet_qty: int
+
+
+class ItemSummaryView(BaseModel):
+    available: int
+    needed: int
+    planned: int
+    unmet: int
+
+
+class PlanView(BaseModel):
+    """Ephemeral proposal computed from current records. Nothing is written."""
+
+    lines: list[PlanLineView]
+    shortages: list[ShortageView]
+    planned_units: int
+    unmet_units: int
+    by_item: dict[str, ItemSummaryView]
+    generated_at: str
+
+
+class PlanRequest(_In):
+    item_type: ItemType | None = None
+
+
+class ApproveLine(_In):
+    lot_id: str = Field(pattern=r"^LOT-[0-9A-F]{10}$")
+    request_id: str = Field(pattern=r"^REQ-[0-9A-F]{10}$")
+    quantity: Quantity
+    expected_request_version: Version
+
+
+# ---------- tasks ----------
+
+
+TaskStatus = Literal["OPEN", "CLAIMED", "COLLECTED", "DELIVERED", "CANCELLED"]
+
+
+class Task(BaseModel):
+    task_id: str
+    status: TaskStatus
+    lot_id: str
+    request_id: str
+    item_type: ItemType
+    quantity: int
+    collection_point: str
+    shelter_id: str
+    shelter_name: str
+    volunteer_id: str | None = None
+    version: int
+    created_at: str
+    updated_at: str
+
+
+class TaskList(BaseModel):
+    tasks: list[Task]
+
+
+class ApprovalResult(BaseModel):
+    operation_id: str
+    task: Task
+    lot: Lot
+    request: ShelterRequest
+
+
+class TaskTransition(_In):
+    expected_version: Version
+
+
+class TaskCancel(_In):
+    expected_version: Version
+    reason: str | None = Field(default=None, max_length=120)
+
+
+class TaskRedirect(_In):
+    expected_version: Version
+    new_request_id: str = Field(pattern=r"^REQ-[0-9A-F]{10}$")
+    expected_new_request_version: Version
+
+
+class TaskChangeResult(BaseModel):
+    operation_id: str
+    task: Task
+    lot: Lot | None = None
+    request: ShelterRequest | None = None
+    previous_request: ShelterRequest | None = None
+
+
+class IntegrityReport(BaseModel):
+    ok: bool
+    violations: list[str]
+    lots: int
+    requests: int
+    tasks: int
+    tasks_by_status: dict[str, int]
+    checked_at: str

@@ -8,7 +8,8 @@ import { PERSONAS, usePersona } from "@/lib/persona";
 const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/donations/", label: "Donations" },
-  { href: "/requests/", label: "Requests" },
+  { href: "/requests/", label: "Requests & planner" },
+  { href: "/tasks/", label: "Volunteer tasks" },
 ];
 
 export function AppHeader() {

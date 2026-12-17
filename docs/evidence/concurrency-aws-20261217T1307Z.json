@@ -1,0 +1,917 @@
+{
+  "summary": {
+    "run_at": "2026-12-17T13:09:58+00:00",
+    "target": {
+      "region": "ap-southeast-2",
+      "database_endpoint": "aws",
+      "stage": "dev"
+    },
+    "trials": 20,
+    "claim_race": {
+      "passed": 20,
+      "failed": 0,
+      "winners": {
+        "race-a": 9,
+        "race-b": 11
+      }
+    },
+    "approval_race": {
+      "passed": 20,
+      "failed": 0,
+      "loser_codes": [
+        "INSUFFICIENT_STOCK"
+      ]
+    },
+    "integrity": {
+      "ok": true,
+      "violations": [],
+      "lots": 43,
+      "requests": 5,
+      "tasks": 40
+    }
+  },
+  "claim_trials": [
+    {
+      "trial": 0,
+      "task_id": "TASK-381346FB2C",
+      "ok": true,
+      "start_spread_ms": 0.54,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 775
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 750
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 1,
+      "task_id": "TASK-42A3B786A6",
+      "ok": true,
+      "start_spread_ms": 0.42,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 837
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 739
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 2,
+      "task_id": "TASK-A86E358CE6",
+      "ok": true,
+      "start_spread_ms": 0.69,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 762
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 746
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 3,
+      "task_id": "TASK-4A403CD477",
+      "ok": true,
+      "start_spread_ms": 0.63,
+      "results": {
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 750
+        },
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 752
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 4,
+      "task_id": "TASK-5C2630B598",
+      "ok": true,
+      "start_spread_ms": 0.39,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 752
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 733
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 5,
+      "task_id": "TASK-F76376AA7C",
+      "ok": true,
+      "start_spread_ms": 0.67,
+      "results": {
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 744
+        },
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 753
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 6,
+      "task_id": "TASK-530532B489",
+      "ok": true,
+      "start_spread_ms": 0.52,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 812
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 747
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 7,
+      "task_id": "TASK-0F664346F5",
+      "ok": true,
+      "start_spread_ms": 0.57,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 836
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 750
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 8,
+      "task_id": "TASK-D27FCDDB50",
+      "ok": true,
+      "start_spread_ms": 0.45,
+      "results": {
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 732
+        },
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 734
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 9,
+      "task_id": "TASK-4F31CD2164",
+      "ok": true,
+      "start_spread_ms": 0.56,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 775
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 732
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 10,
+      "task_id": "TASK-234BFCA12C",
+      "ok": true,
+      "start_spread_ms": 0.07,
+      "results": {
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 749
+        },
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 808
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 11,
+      "task_id": "TASK-880726E065",
+      "ok": true,
+      "start_spread_ms": 0.62,
+      "results": {
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 725
+        },
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 728
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 12,
+      "task_id": "TASK-DA5815895A",
+      "ok": true,
+      "start_spread_ms": 1.18,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 747
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 739
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 13,
+      "task_id": "TASK-48A1F2D108",
+      "ok": true,
+      "start_spread_ms": 0.95,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 748
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 751
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 14,
+      "task_id": "TASK-2FCD36C32B",
+      "ok": true,
+      "start_spread_ms": 0.35,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 811
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 744
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 15,
+      "task_id": "TASK-33E27D4443",
+      "ok": true,
+      "start_spread_ms": 0.75,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 816
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 751
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 16,
+      "task_id": "TASK-6C3EEF4C98",
+      "ok": true,
+      "start_spread_ms": 0.47,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 757
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 745
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 17,
+      "task_id": "TASK-21808FF00E",
+      "ok": true,
+      "start_spread_ms": 1.63,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 752
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 761
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    },
+    {
+      "trial": 18,
+      "task_id": "TASK-86FF94C55B",
+      "ok": true,
+      "start_spread_ms": 0.7,
+      "results": {
+        "race-a": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 761
+        },
+        "race-b": {
+          "status": 200,
+          "code": null,
+          "ms": 767
+        }
+      },
+      "winner": "race-b",
+      "stored_owner": "race-b"
+    },
+    {
+      "trial": 19,
+      "task_id": "TASK-3CA8BD6A74",
+      "ok": true,
+      "start_spread_ms": 0.77,
+      "results": {
+        "race-b": {
+          "status": 409,
+          "code": "TASK_ALREADY_CLAIMED",
+          "ms": 753
+        },
+        "race-a": {
+          "status": 200,
+          "code": null,
+          "ms": 735
+        }
+      },
+      "winner": "race-a",
+      "stored_owner": "race-a"
+    }
+  ],
+  "approval_trials": [
+    {
+      "trial": 0,
+      "lot_id": "LOT-22CF7AFCAD",
+      "ok": true,
+      "start_spread_ms": 0.54,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 1405
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 754
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 1,
+      "lot_id": "LOT-9AF73AAFAC",
+      "ok": true,
+      "start_spread_ms": 0.61,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 770
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 761
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 2,
+      "lot_id": "LOT-147D41FB32",
+      "ok": true,
+      "start_spread_ms": 0.54,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 736
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 751
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 3,
+      "lot_id": "LOT-F89FA184B3",
+      "ok": true,
+      "start_spread_ms": 0.97,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 735
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 755
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 4,
+      "lot_id": "LOT-D0C376FFE7",
+      "ok": true,
+      "start_spread_ms": 2.92,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 764
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 826
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 5,
+      "lot_id": "LOT-22B7DECC3A",
+      "ok": true,
+      "start_spread_ms": 0.55,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 779
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 726
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 6,
+      "lot_id": "LOT-715ED9EFC8",
+      "ok": true,
+      "start_spread_ms": 0.56,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 756
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 741
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 7,
+      "lot_id": "LOT-9040F9E7E0",
+      "ok": true,
+      "start_spread_ms": 0.55,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 776
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 755
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 8,
+      "lot_id": "LOT-84D406CFEA",
+      "ok": true,
+      "start_spread_ms": 0.61,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 783
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 753
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 9,
+      "lot_id": "LOT-1FB071FA31",
+      "ok": true,
+      "start_spread_ms": 0.59,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 768
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 756
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 10,
+      "lot_id": "LOT-7DBBC15B11",
+      "ok": true,
+      "start_spread_ms": 0.5,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 753
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 768
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 11,
+      "lot_id": "LOT-777F7BB24C",
+      "ok": true,
+      "start_spread_ms": 0.52,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 773
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 751
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 12,
+      "lot_id": "LOT-698A7B2414",
+      "ok": true,
+      "start_spread_ms": 0.57,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 785
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 755
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 13,
+      "lot_id": "LOT-C3F9C46649",
+      "ok": true,
+      "start_spread_ms": 0.48,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 799
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 776
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 14,
+      "lot_id": "LOT-2322546BA1",
+      "ok": true,
+      "start_spread_ms": 0.47,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 767
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 817
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 15,
+      "lot_id": "LOT-9ECD805A0B",
+      "ok": true,
+      "start_spread_ms": 0.54,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 765
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 773
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 16,
+      "lot_id": "LOT-8D2FCC0AEA",
+      "ok": true,
+      "start_spread_ms": 0.53,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 774
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 754
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 17,
+      "lot_id": "LOT-F148933A7D",
+      "ok": true,
+      "start_spread_ms": 0.62,
+      "results": [
+        {
+          "status": 201,
+          "code": null,
+          "ms": 796
+        },
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 860
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 18,
+      "lot_id": "LOT-1174B815C7",
+      "ok": true,
+      "start_spread_ms": 0.64,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 787
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 759
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    },
+    {
+      "trial": 19,
+      "lot_id": "LOT-1A82096DF0",
+      "ok": true,
+      "start_spread_ms": 0.62,
+      "results": [
+        {
+          "status": 409,
+          "code": "INSUFFICIENT_STOCK",
+          "ms": 775
+        },
+        {
+          "status": 201,
+          "code": null,
+          "ms": 758
+        }
+      ],
+      "lot_after": {
+        "available_qty": 0,
+        "reserved_qty": 1,
+        "delivered_qty": 0,
+        "accepted_qty": 1
+      }
+    }
+  ]
+}

@@ -68,3 +68,21 @@ def headers(actor: str = "organizer:demo", key: str | None = None) -> dict[str, 
 
 def count_items(ddb, logical: str) -> int:
     return ddb.scan(TableName=f"warmchain-test-{logical}", Select="COUNT")["Count"]
+
+
+def snapshot(ddb) -> dict[str, list[dict]]:
+    """All records in the three business tables, as plain dicts."""
+    from app.repo.dynamo import from_item
+
+    out = {}
+    for logical in ("inventory", "requests", "tasks"):
+        out[logical] = [from_item(i) for i in ddb.scan(TableName=f"warmchain-test-{logical}")["Items"]]
+    return out
+
+
+def assert_invariants(ddb) -> None:
+    from app.domain.invariants import check_invariants
+
+    s = snapshot(ddb)
+    problems = check_invariants(s["inventory"], s["requests"], s["tasks"])
+    assert problems == [], problems
