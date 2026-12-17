@@ -229,3 +229,36 @@ class ApprovalResult(BaseModel):
     task: Task
     lot: Lot
     request: ShelterRequest
+
+
+class TaskTransition(_In):
+    expected_version: Version
+
+
+class TaskCancel(_In):
+    expected_version: Version
+    reason: str | None = Field(default=None, max_length=120)
+
+
+class TaskRedirect(_In):
+    expected_version: Version
+    new_request_id: str = Field(pattern=r"^REQ-[0-9A-F]{10}$")
+    expected_new_request_version: Version
+
+
+class TaskChangeResult(BaseModel):
+    operation_id: str
+    task: Task
+    lot: Lot | None = None
+    request: ShelterRequest | None = None
+    previous_request: ShelterRequest | None = None
+
+
+class IntegrityReport(BaseModel):
+    ok: bool
+    violations: list[str]
+    lots: int
+    requests: int
+    tasks: int
+    tasks_by_status: dict[str, int]
+    checked_at: str
