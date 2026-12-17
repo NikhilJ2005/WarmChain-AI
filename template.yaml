@@ -88,6 +88,7 @@ Resources:
         AllowOrigins: !Split [",", !Ref CorsOrigins]
         AllowMethods: [GET, POST, PATCH, OPTIONS]
         AllowHeaders: [content-type, idempotency-key, x-actor]
+        ExposeHeaders: [idempotent-replayed]
         MaxAge: 600
 
   ApiFunction:

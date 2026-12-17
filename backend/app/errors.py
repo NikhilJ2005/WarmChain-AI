@@ -3,7 +3,8 @@
     {"error": {"code": "STALE_VERSION", "message": "...", "details": {...}}}
 
 Validation errors are 422, missing records 404, state/stale/duplicate
-conflicts 409, and transient AWS failures 503.
+conflicts 409, and transient AWS failures 503. A missing or malformed demo
+actor is 401, the wrong role 403, a missing Idempotency-Key 400.
 """
 
 from __future__ import annotations
@@ -28,6 +29,21 @@ class DomainError(Exception):
         if code:
             self.code = code
         self.details = details or {}
+
+
+class BadRequest(DomainError):
+    status_code = 400
+    code = "BAD_REQUEST"
+
+
+class Unauthorized(DomainError):
+    status_code = 401
+    code = "ACTOR_REQUIRED"
+
+
+class Forbidden(DomainError):
+    status_code = 403
+    code = "FORBIDDEN"
 
 
 class NotFound(DomainError):

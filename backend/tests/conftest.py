@@ -57,3 +57,14 @@ def client(ddb):
     from app.main import create_app
 
     return TestClient(create_app())
+
+
+def headers(actor: str = "organizer:demo", key: str | None = None) -> dict[str, str]:
+    """Mutation headers: a demo persona and a fresh (or given) Idempotency-Key."""
+    import uuid
+
+    return {"X-Actor": actor, "Idempotency-Key": key or str(uuid.uuid4())}
+
+
+def count_items(ddb, logical: str) -> int:
+    return ddb.scan(TableName=f"warmchain-test-{logical}", Select="COUNT")["Count"]

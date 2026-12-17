@@ -42,6 +42,10 @@ If the video doesn't show it, it doesn't count.
 | D6 | **Demand reduction UX**: reductions below `reserved + delivered` are rejected with an actionable 409 that offers **"Cancel unclaimed task(s) for this request"** | Turns the brief's "needs change mid-route" problem into a visible, safe workflow. In-flight (claimed/collected) goods are never silently released. |
 | D7 | **Test layers:** pure allocator unit tests → service tests on **moto** (it supports conditional writes and transactions) → **real-DynamoDB concurrency harness** against the deployed API | Unit and mock tests prove the logic. Only the real run proves concurrency, and its JSON output is committed as evidence. |
 | D8 | **Demo personas, no auth**, plus a protected `POST /admin/reset` (shared demo key) that reseeds synthetic data | Public URL stays demo-able; auth is explicitly out of scope and documented as such. |
+| D9 | **Fixed synthetic catalog**: items blanket/jacket/sweater, points Central/North, shelters A/B/C | Strict validation and a repeatable demo (decided 17 Dec). |
+| D10 | **Roles enforced from Milestone B** via `X-Actor: organizer:<id>` or `volunteer:<id>`; every receipt records the actor | Demo personas, not production auth. |
+| D11 | **Donations and Requests screens ship with Milestone B**, not all on Saturday | Lowers Saturday risk; real data is clickable on AWS early. |
+| D12 | **One lot per confirmed donation row** | Keeps provenance; the allocator and the audit log can name the exact lot. |
 
 Everything else in the PDF stands: the invariants, the transaction contracts (§6), the API contract (§7), the test plan T01–T12, and the hard-stop rules.
 
