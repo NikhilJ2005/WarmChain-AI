@@ -10,6 +10,7 @@ const NAV = [
   { href: "/donations/", label: "Donations" },
   { href: "/requests/", label: "Requests & planner" },
   { href: "/tasks/", label: "Volunteer tasks" },
+  { href: "/audit/", label: "Audit" },
 ];
 
 export function AppHeader() {

@@ -7,8 +7,8 @@ accurate when two volunteers claim the same bundle, or a shelter's needs change 
 WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
 validated, version-checked transaction can change stock.
 
-> Status: **Milestone D** (volunteer task flow, redirect, race test, concurrency harness) is done. The dashboard, audit
-> screen and AI donation parsing come next (see [`docs/PLAN.md`](docs/PLAN.md)).
+> Status: **Milestone E** (dashboard and audit log) is done. AI donation parsing (Amazon Bedrock) and release prep come
+> next (see [`docs/PLAN.md`](docs/PLAN.md)).
 
 ## Architecture
 
@@ -144,7 +144,8 @@ Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one e
 | `POST /tasks/{id}/redirect` | ✅ Organizer moves an in-flight task to another shelter that still needs the same item |
 | `GET /integrity` | ✅ Recomputes every balance invariant from stored records |
 | `POST /admin/reset` | ✅ Demo-key protected wipe and reseed (disabled without a key) |
-| Dashboard, audit | Milestone E |
+| `GET /dashboard` | ✅ Stock and demand per item, units short after planning, tasks by status, integrity, recent activity |
+| `GET /audit` | ✅ Receipts newest first, filter by action / actor / record ID, paginated |
 
 ## Proving concurrency safety
 

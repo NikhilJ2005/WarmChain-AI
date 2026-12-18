@@ -6,7 +6,7 @@ from app.domain.catalog import PRIORITY_RANK, SHELTERS
 from app.errors import Conflict, NotFound
 from app.repo.dynamo import Store, TxWrite, to_attr, to_item
 from app.schemas import RequestCreate, RequestUpdate, ShelterRequest
-from app.services.operations import OperationContext, OperationResult, Planned, now_iso, run_operation, short_hash
+from app.services.operations import OperationContext, OperationResult, Planned, now_iso, run_operation, short_hash, units
 
 
 def request_id_for(operation_id: str) -> str:
@@ -80,7 +80,7 @@ def create_request(store: Store, ctx: OperationContext, body: RequestCreate) -> 
             writes=[write],
             result=view.model_dump(mode="json"),
             entity_ids=[view.request_id],
-            summary=f"Created request: {view.shelter_name} needs {view.requested_qty} {view.item_type.value} ({view.priority.value})",
+            summary=f"Created request: {view.shelter_name} needs {units(view.requested_qty, view.item_type.value)} ({view.priority.value})",
             status_code=201,
         )
 

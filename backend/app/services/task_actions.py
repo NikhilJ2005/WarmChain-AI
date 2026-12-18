@@ -18,7 +18,7 @@ from app.domain.catalog import SHELTERS
 from app.errors import Conflict, Forbidden, NotFound
 from app.repo.dynamo import Store, TxWrite, to_attr
 from app.schemas import Lot, TaskCancel, TaskRedirect, TaskTransition
-from app.services.operations import Actor, OperationContext, OperationResult, Planned, now_iso, run_operation
+from app.services.operations import Actor, OperationContext, OperationResult, Planned, now_iso, run_operation, units
 from app.services.requests import to_view as request_view
 from app.services.tasks import to_task
 
@@ -219,7 +219,7 @@ def deliver(store: Store, ctx: OperationContext, task_id: str, body: TaskTransit
         shelter = SHELTERS.get(task["shelter_id"], task["shelter_id"])
         return Planned(writes, _result(ctx, new_task, lot=new_lot, request=new_req),
                        [task_id, lot["lot_id"], req["request_id"]],
-                       f"{ctx.actor} delivered {q} {task['item_type']} to {shelter} ({task_id})")
+                       f"{ctx.actor} delivered {units(q, task['item_type'])} to {shelter} ({task_id})")
 
     return _run(store, ctx, plan)
 
@@ -258,7 +258,7 @@ def cancel(store: Store, ctx: OperationContext, task_id: str, body: TaskCancel) 
         new_req = {**req, "reserved_qty": req["reserved_qty"] - q, "version": req["version"] + 1, "updated_at": ts}
         return Planned(writes, _result(ctx, new_task, lot=new_lot, request=new_req),
                        [task_id, lot["lot_id"], req["request_id"]],
-                       f"{ctx.actor} cancelled {task_id}; {q} {task['item_type']} back in stock")
+                       f"{ctx.actor} cancelled {task_id}; {units(q, task['item_type'])} back in stock")
 
     return _run(store, ctx, plan)
 
@@ -305,7 +305,7 @@ def redirect(store: Store, ctx: OperationContext, task_id: str, body: TaskRedire
         return Planned(
             writes, _result(ctx, new_task, request=new_after, previous_request=old_after),
             [task_id, old["request_id"], new["request_id"]],
-            f"{ctx.actor} redirected {task_id} ({q} {task['item_type']}) from "
+            f"{ctx.actor} redirected {task_id} ({units(q, task['item_type'])}) from "
             f"{SHELTERS.get(old['shelter_id'])} to {SHELTERS.get(new_shelter)}",
         )
 
