@@ -7,6 +7,7 @@ Services never talk to Boto3 directly: they describe writes as `TxWrite`s
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -169,6 +170,38 @@ class Store:
         except BotoCoreError as exc:
             raise StoreUnavailable(str(exc)) from exc
         return items[:max_items]
+
+    def delete_all(self, logical: str) -> int:
+        """Delete every item in a table (demo reset only). Returns the number deleted."""
+        from app.repo.schema import TABLE_KEYS
+
+        key = TABLE_KEYS[logical]
+        table = self.table(logical)
+        deleted = 0
+        kwargs: dict[str, Any] = {"TableName": table, "ProjectionExpression": "#k", "ExpressionAttributeNames": {"#k": key}}
+        try:
+            while True:
+                res = self.client.scan(**kwargs)
+                keys = [{key: item[key]} for item in res.get("Items", [])]
+                for i in range(0, len(keys), 25):
+                    pending = [{"DeleteRequest": {"Key": k}} for k in keys[i : i + 25]]
+                    for attempt in range(6):
+                        out = self.client.batch_write_item(RequestItems={table: pending})
+                        pending = out.get("UnprocessedItems", {}).get(table, [])
+                        if not pending:
+                            break
+                        time.sleep(0.05 * 2**attempt)
+                    if pending:
+                        raise StoreUnavailable(f"could not delete {len(pending)} items from {logical}")
+                deleted += len(keys)
+                if "LastEvaluatedKey" not in res:
+                    break
+                kwargs["ExclusiveStartKey"] = res["LastEvaluatedKey"]
+        except ClientError as exc:
+            raise _translate(exc) from exc
+        except BotoCoreError as exc:
+            raise StoreUnavailable(str(exc)) from exc
+        return deleted
 
     def transact(self, writes: list[TxWrite]) -> None:
         """Commit all writes atomically, or raise TransactionCancelled with per-item reasons.

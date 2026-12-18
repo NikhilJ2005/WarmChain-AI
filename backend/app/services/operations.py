@@ -36,6 +36,11 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def units(quantity: int, item: str) -> str:
+    """'1 blanket', '60 blankets' for audit summaries."""
+    return f"{quantity} {item}{'' if quantity == 1 else 's'}"
+
+
 def short_hash(*parts: str, length: int = 10) -> str:
     return hashlib.sha256(":".join(parts).encode()).hexdigest()[:length].upper()
 

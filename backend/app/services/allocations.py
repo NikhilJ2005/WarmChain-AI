@@ -18,7 +18,7 @@ from app.domain.catalog import SHELTERS
 from app.errors import Conflict, NotFound
 from app.repo.dynamo import Store, TxWrite, to_attr, to_item
 from app.schemas import ApproveLine, Lot
-from app.services.operations import OperationContext, OperationResult, Planned, now_iso, run_operation, short_hash
+from app.services.operations import OperationContext, OperationResult, Planned, now_iso, run_operation, short_hash, units
 from app.services.requests import to_view as request_view
 from app.services.tasks import to_task
 
@@ -132,7 +132,7 @@ def approve_line(store: Store, ctx: OperationContext, body: ApproveLine) -> Oper
                 "request": request_view(new_req).model_dump(mode="json"),
             },
             entity_ids=[task["task_id"], body.lot_id, body.request_id],
-            summary=f"Approved {q} {lot['item_type']} from {body.lot_id} for {shelter}; task {task['task_id']} open",
+            summary=f"Approved {units(q, lot['item_type'])} from {body.lot_id} for {shelter}; task {task['task_id']} open",
             status_code=201,
         )
 

@@ -7,8 +7,8 @@ accurate when two volunteers claim the same bundle, or a shelter's needs change 
 WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
 validated, version-checked transaction can change stock.
 
-> Status: **Milestone D** (volunteer task flow, redirect, race test, concurrency harness) is done. The dashboard, audit
-> screen and AI donation parsing come next (see [`docs/PLAN.md`](docs/PLAN.md)).
+> Status: **Milestone E** (dashboard and audit log) is done. AI donation parsing (Amazon Bedrock) and release prep come
+> next (see [`docs/PLAN.md`](docs/PLAN.md)).
 
 ## Architecture
 
@@ -82,6 +82,25 @@ All four tables should read `ACTIVE` with `"endpoint": "aws"`. If you don't have
 sam deploy --parameter-overrides Stage=dev CorsOrigins=https://main.example.amplifyapp.com
 ```
 
+## Demo reset
+
+`POST /admin/reset` wipes all four tables and loads a clean synthetic scenario: 120 blankets at Central Hall
+against 150 needed by three shelters (60 urgent, 40 high, 50 normal), plus jackets and sweaters at North Depot.
+Seeding goes through the normal services, so every record has a receipt and balances reconcile.
+
+It is **disabled unless a demo key is configured**. Set one once at deploy time (12+ characters, your choice,
+never committed). Later plain `sam deploy` runs keep the previous value.
+
+```bash
+sam deploy --parameter-overrides Stage=dev DemoResetKey=<choose-a-long-key>
+```
+
+Then reset from the Dashboard (**Demo controls…**), or from a terminal:
+
+```bash
+python scripts/reset_demo.py <ApiBaseUrl>
+```
+
 ## Run locally against real AWS tables
 
 ```bash
@@ -124,7 +143,9 @@ Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one e
 | `POST /tasks/{id}/cancel` | ✅ Organizer, before pickup only; reserved → available |
 | `POST /tasks/{id}/redirect` | ✅ Organizer moves an in-flight task to another shelter that still needs the same item |
 | `GET /integrity` | ✅ Recomputes every balance invariant from stored records |
-| Dashboard, audit | Milestone E |
+| `POST /admin/reset` | ✅ Demo-key protected wipe and reseed (disabled without a key) |
+| `GET /dashboard` | ✅ Stock and demand per item, units short after planning, tasks by status, integrity, recent activity |
+| `GET /audit` | ✅ Receipts newest first, filter by action / actor / record ID, paginated |
 
 ## Proving concurrency safety
 

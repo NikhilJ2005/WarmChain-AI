@@ -92,3 +92,14 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
 - Live smoke test (`scripts/smoke_live.py`) also passed 12/12 on the Milestone D deployment.
 - Synthetic data added: 40 one-unit jacket lots tagged `harness`, 2 large jacket requests, 40 tasks.
   It will be cleared by the demo reset (Milestone G).
+
+## 2026-12-18: Milestone E (local, moto-backed DynamoDB)
+
+- Backend tests: **90 passed**. Dashboard aggregates stay correct through approve, claim, collect and
+  deliver and write nothing; the audit lists every committed change newest first with filters and
+  pagination; a failed approval leaves no audit entry (T11).
+- Browser run after a demo reset: the dashboard's next step read "units can be allocated" and blankets
+  showed 30 short. Mid-demo (2 approvals, one delivery, one claim), blankets showed 120 = 20 available +
+  40 reserved + 60 delivered, the pipeline showed 1 open / 1 claimed / 1 delivered with 40 units in
+  transit, and the balance badge was green. The audit history of one task read
+  Approved → Claimed → Collected → Delivered.

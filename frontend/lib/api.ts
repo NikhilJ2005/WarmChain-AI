@@ -35,7 +35,7 @@ async function request<T>(path: string, init: RequestInit & { allowStatus?: numb
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the WarmChain API. Check your connection and try again.");
+    throw new ApiError(0, "NETWORK_ERROR", `Cannot reach the WarmChain API at ${API_BASE_URL}. Check your connection, or the NEXT_PUBLIC_API_BASE_URL setting.`);
   }
   const body = await res.json().catch(() => null);
   if (res.ok || init.allowStatus?.includes(res.status)) return body as T;
@@ -240,3 +240,57 @@ export async function rawClaim(taskId: string, version: number, actor: string) {
     return { actor, status: err.status, code: err.code, ms: Math.round(performance.now() - t0) };
   }
 }
+
+// ---------- demo reset ----------
+
+export type ResetSummary = {
+  scenario: string;
+  deleted: Record<string, number>;
+  seeded: { lots: number; requests: number };
+};
+
+/** Demo-only: the key is typed by the presenter and never built into the site. */
+export const resetDemo = (scenario: "winter-night" | "empty", demoKey: string) =>
+  request<ResetSummary>("/admin/reset", {
+    method: "POST",
+    body: JSON.stringify({ scenario }),
+    headers: { "X-Demo-Key": demoKey },
+  });
+
+// ---------- dashboard & audit ----------
+
+export type DemandTotals = {
+  requested_qty: number;
+  reserved_qty: number;
+  delivered_qty: number;
+  remaining_need: number;
+  open_requests: number;
+};
+export type ItemOverview = { stock: StockTotals; demand: DemandTotals; short_after_plan: number };
+export type AuditEntry = {
+  operation_id: string;
+  created_at: string;
+  actor: string;
+  actor_role: string;
+  action: string;
+  summary: string;
+  entity_ids: string[];
+  status_code: number;
+};
+export type Dashboard = {
+  items: Record<string, ItemOverview>;
+  tasks_by_status: Record<TaskStatus, number>;
+  units_in_transit: number;
+  integrity_ok: boolean;
+  integrity_violations: string[];
+  recent_activity: AuditEntry[];
+  generated_at: string;
+};
+export type AuditPage = { entries: AuditEntry[]; total: number; offset: number; limit: number; actions: string[] };
+
+export const getDashboard = () => request<Dashboard>("/dashboard");
+export const getAudit = (params: { limit?: number; offset?: number; action?: string; actor?: string; entity_id?: string }) => {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => v !== undefined && v !== "" && q.set(k, String(v)));
+  return request<AuditPage>(`/audit?${q.toString()}`);
+};

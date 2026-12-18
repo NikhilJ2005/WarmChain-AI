@@ -37,6 +37,7 @@ class Settings:
     dynamodb_endpoint_url: str | None
     bedrock_model_id: str | None
     cors_origins: tuple[str, ...]
+    demo_reset_key: str | None  # reset is disabled unless a key of 12+ characters is configured
 
 
 def _table(env_name: str, prefix: str, suffix: str) -> str:
@@ -60,4 +61,5 @@ def get_settings() -> Settings:
         dynamodb_endpoint_url=os.environ.get("DYNAMODB_ENDPOINT_URL") or None,
         bedrock_model_id=os.environ.get("BEDROCK_MODEL_ID") or None,
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
+        demo_reset_key=os.environ.get("DEMO_RESET_KEY") or None,
     )
