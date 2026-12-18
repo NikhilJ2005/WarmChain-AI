@@ -262,3 +262,49 @@ class IntegrityReport(BaseModel):
     tasks: int
     tasks_by_status: dict[str, int]
     checked_at: str
+
+
+# ---------- dashboard & audit ----------
+
+
+class DemandTotals(BaseModel):
+    requested_qty: int = 0
+    reserved_qty: int = 0
+    delivered_qty: int = 0
+    remaining_need: int = 0
+    open_requests: int = 0  # requests with remaining_need > 0
+
+
+class ItemOverview(BaseModel):
+    stock: StockTotals
+    demand: DemandTotals
+    short_after_plan: int  # what the allocator could not cover from current available stock
+
+
+class AuditEntry(BaseModel):
+    operation_id: str
+    created_at: str
+    actor: str
+    actor_role: str
+    action: str
+    summary: str
+    entity_ids: list[str]
+    status_code: int
+
+
+class DashboardView(BaseModel):
+    items: dict[str, ItemOverview]
+    tasks_by_status: dict[str, int]
+    units_in_transit: int  # CLAIMED + COLLECTED task units
+    integrity_ok: bool
+    integrity_violations: list[str]
+    recent_activity: list[AuditEntry]
+    generated_at: str
+
+
+class AuditPage(BaseModel):
+    entries: list[AuditEntry]
+    total: int
+    offset: int
+    limit: int
+    actions: list[str]  # distinct actions, for the filter dropdown
