@@ -119,7 +119,10 @@ def bedrock_extract(text: str) -> str:
     except anthropic.RateLimitError as exc:
         raise AIUnavailable("The AI model is busy right now.") from exc
     except anthropic.APIStatusError as exc:
-        raise AIUnavailable(f"The AI model returned an error ({exc.status_code}).") from exc
+        # Bedrock's short reason (e.g. model access or inference-profile required) makes
+        # configuration problems diagnosable from the API response. No secrets are in it.
+        reason = " ".join(str(getattr(exc, "message", "") or "").split())[:200]
+        raise AIUnavailable(f"The AI model returned an error ({exc.status_code}): {reason}") from exc
     if response.stop_reason == "refusal":
         raise AIUnavailable("The AI model declined this text.")
     if response.stop_reason == "max_tokens":
