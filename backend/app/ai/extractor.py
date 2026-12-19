@@ -100,18 +100,54 @@ def _client() -> anthropic.AnthropicBedrock:
     return anthropic.AnthropicBedrock(aws_region=get_settings().region, timeout=12.0, max_retries=1)
 
 
+def _reason(exc: anthropic.APIStatusError) -> str:
+    # Bedrock's short reason (e.g. invalid model ID, unsupported field). No secrets in it.
+    return " ".join(str(getattr(exc, "message", "") or "").split())[:200]
+
+
+def _call(model_id: str, text: str, structured: bool):
+    user = {"role": "user", "content": f"<donation_message>\n{text}\n</donation_message>"}
+    if structured:
+        return _client().messages.create(
+            model=model_id, max_tokens=1024, system=SYSTEM, messages=[user],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+        )
+    # Plain request: same rules, JSON asked for in the prompt. The answer is still
+    # strictly re-validated by parse_donation_text, so safety does not depend on it.
+    return _client().messages.create(
+        model=model_id, max_tokens=1024,
+        system=SYSTEM + "\n\nReply with ONLY a JSON object (no prose, no code fences) matching this JSON Schema:\n"
+        + json.dumps(OUTPUT_SCHEMA),
+        messages=[user],
+    )
+
+
+def _strip_fences(text: str) -> str:
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.split("\n", 1)[1] if "\n" in t else t[3:]
+        t = t.rsplit("```", 1)[0]
+    return t.strip()
+
+
 def bedrock_extract(text: str) -> str:
     model_id = get_settings().bedrock_model_id
     if not model_id:
         raise AIUnavailable("AI parsing is not configured on this deployment.")
     try:
-        response = _client().messages.create(
-            model=model_id,
-            max_tokens=1024,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": f"<donation_message>\n{text}\n</donation_message>"}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
-        )
+        try:
+            response = _call(model_id, text, structured=True)
+        except anthropic.BadRequestError as first:
+            # Some Bedrock deployments reject newer request options: retry once without them.
+            try:
+                response = _call(model_id, text, structured=False)
+            except anthropic.APIStatusError as second:
+                raise AIUnavailable(
+                    f"The AI model rejected the request ({second.status_code}): {_reason(second)} "
+                    f"[structured attempt: {_reason(first)}]"
+                ) from second
+    except AIUnavailable:
+        raise
     except anthropic.APITimeoutError as exc:
         raise AIUnavailable("The AI model took too long to answer.") from exc
     except anthropic.APIConnectionError as exc:
@@ -119,10 +155,7 @@ def bedrock_extract(text: str) -> str:
     except anthropic.RateLimitError as exc:
         raise AIUnavailable("The AI model is busy right now.") from exc
     except anthropic.APIStatusError as exc:
-        # Bedrock's short reason (e.g. model access or inference-profile required) makes
-        # configuration problems diagnosable from the API response. No secrets are in it.
-        reason = " ".join(str(getattr(exc, "message", "") or "").split())[:200]
-        raise AIUnavailable(f"The AI model returned an error ({exc.status_code}): {reason}") from exc
+        raise AIUnavailable(f"The AI model returned an error ({exc.status_code}): {_reason(exc)}") from exc
     if response.stop_reason == "refusal":
         raise AIUnavailable("The AI model declined this text.")
     if response.stop_reason == "max_tokens":
@@ -130,7 +163,7 @@ def bedrock_extract(text: str) -> str:
     text_blocks = [b.text for b in response.content if b.type == "text"]
     if not text_blocks:
         raise AIUnavailable("The AI model returned no answer.")
-    return text_blocks[0]
+    return _strip_fences(text_blocks[0])
 
 
 def parse_donation_text(text: str, extract: Extractor = bedrock_extract) -> DonationDraft:

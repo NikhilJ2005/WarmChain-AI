@@ -89,3 +89,56 @@ def test_parse_is_organizer_only_and_bounded(ddb):
     c = client_with(ddb, returns({"rows": [], "warnings": [], "unsupported_items": []}))
     assert c.post("/api/v1/donations/parse", json={"text": MSG}, headers={"X-Actor": "volunteer:v1"}).status_code == 403
     assert c.post("/api/v1/donations/parse", json={"text": "x" * 1001}, headers=ORG).status_code == 422
+
+
+class _Resp:
+    def __init__(self, text, stop="end_turn"):
+        self.stop_reason = stop
+        self.content = [type("B", (), {"type": "text", "text": text})()]
+
+
+def _bad_request(msg):
+    import anthropic
+    import httpx2 as httpx
+
+    req = httpx.Request("POST", "https://bedrock-runtime.example/model/x/invoke")
+    return anthropic.BadRequestError(msg, response=httpx.Response(400, request=req), body=None)
+
+
+def test_bedrock_retries_once_without_structured_options(monkeypatch):
+    from app.ai import extractor
+
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "global.anthropic.claude-haiku-5-5")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    calls = []
+
+    def fake_call(model_id, text, structured):
+        calls.append(structured)
+        if structured:
+            raise _bad_request("output_config: Extra inputs are not permitted")
+        return _Resp('```json\n{"rows": [{"item_type": "blanket", "quantity": 35, "collection_point": "central"}], '
+                     '"warnings": [], "unsupported_items": []}\n```')
+
+    monkeypatch.setattr(extractor, "_call", fake_call)
+    draft = extractor.parse_donation_text("Central received 35 blankets")
+    assert calls == [True, False]
+    assert [(r.item_type.value, r.quantity) for r in draft.rows] == [("blanket", 35)]
+    get_settings.cache_clear()
+
+
+def test_bedrock_both_attempts_rejected_reports_reasons(monkeypatch):
+    from app.ai import extractor
+
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "bad-id")
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+    def fake_call(model_id, text, structured):
+        raise _bad_request("The provided model identifier is invalid.")
+
+    monkeypatch.setattr(extractor, "_call", fake_call)
+    with pytest.raises(AIUnavailable) as exc:
+        extractor.bedrock_extract("35 blankets")
+    assert "model identifier is invalid" in str(exc.value)
+    get_settings.cache_clear()

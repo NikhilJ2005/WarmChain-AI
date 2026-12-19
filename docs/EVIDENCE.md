@@ -116,3 +116,15 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   against a real model**: pending deploy with `BedrockModelId`.
 - Browser run (fake model): message gave 3 draft rows plus warnings; Confirm was blocked until the organizer
   chose the missing collection point; stock changed only after Confirm (35 blankets, 12 jackets, 18 sweaters).
+
+## 2026-12-19: Final deploy verified on AWS (live API, read-only checks after the demo reset)
+
+- Deploy succeeded after a fresh `aws login` (earlier attempts failed at CreateChangeSet with
+  `S3 error: Access Denied` while CloudFormation read the uploaded template; a new login session fixed it).
+- Demo reset removed 43 lots, 5 requests, 40 tasks and 111 receipts, then seeded 3 lots and 4 requests.
+- Live checks: health `endpoint: aws`, AI configured; integrity ok (3 lots, 4 requests, 0 tasks); dashboard
+  blankets 120 available / 150 needed / **30 short**; plan Riverside 60, Old Town 40 (+15 jackets), Eastgate 20,
+  30 unmet; audit 6 entries.
+- **AI parse on the live model returned Bedrock 400** and was handled safely: `503 AI_UNAVAILABLE`, manual entry
+  offered, **nothing written** (lots unchanged). The cause is being diagnosed; follow-up fix: retry without
+  structured-output options and surface Bedrock's reason (100 tests).
