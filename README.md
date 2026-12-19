@@ -68,7 +68,8 @@ fails, nothing is written.
 ## AI that drafts, never decides
 
 Paste *"Central received 35 blankets, 12 jackets and 18 sweaters. Someone may bring more tomorrow."* and
-**Claude Haiku 5.5 on Amazon Bedrock** drafts editable rows. Vague or future amounts become warnings, unsupported
+a model on **Amazon Bedrock** drafts editable rows: Claude Haiku 5.5 (Anthropic SDK) or
+**Amazon Nova Lite** (Bedrock Converse API), chosen by the `BedrockModelId` deploy parameter. Vague or future amounts become warnings, unsupported
 items are listed, and a missing collection point must be chosen by the organizer.
 
 - **Read-only:** the parse endpoint has no write path. Only the organizer's normal, validated confirm changes stock.
@@ -97,7 +98,7 @@ Amazon API Gateway (HTTP API) ──► AWS Lambda (Python 3.13, arm64): FastAPI
 |---|---|
 | **DynamoDB** | Conditional writes and multi-item transactions make the "one winner" guarantee a database property, not app luck |
 | **Lambda + API Gateway (HTTP API)** | Serverless API; real concurrent requests hit separate Lambda instances, so the race tests are genuine |
-| **Amazon Bedrock** | Claude for donation drafting, called through the Lambda's IAM role (no API keys to manage) |
+| **Amazon Bedrock** | Donation drafting (Claude or Amazon Nova via the Converse API), called through the Lambda's IAM role (no API keys to manage) |
 | **AWS SAM** | One `template.yaml`: 4 tables, GSI, Lambda, API, least-privilege IAM. One command deploys or deletes it all |
 | **Amplify Hosting** | Static frontend built from `main` on every merge |
 

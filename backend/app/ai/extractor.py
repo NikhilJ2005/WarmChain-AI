@@ -5,8 +5,9 @@ submits the normal validated POST /donations/confirm. Nothing here can write
 to the database, and the text is treated as untrusted data, never as
 instructions.
 
-Uses Claude on Amazon Bedrock (bedrock-runtime / InvokeModel) through the
-official Anthropic SDK, with a JSON-schema constrained output.
+Model is chosen by BEDROCK_MODEL_ID: Claude (Anthropic SDK, InvokeModel, JSON-schema
+output) or Amazon Nova (boto3 Converse API, forced tool call with the same schema).
+Either way, the answer is re-validated here before anyone sees it.
 """
 
 from __future__ import annotations
@@ -130,10 +131,67 @@ def _strip_fences(text: str) -> str:
     return t.strip()
 
 
+def is_nova(model_id: str) -> bool:
+    return "amazon.nova" in model_id
+
+
+@lru_cache(maxsize=1)
+def _runtime():
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client(
+        "bedrock-runtime",
+        region_name=get_settings().region,
+        config=Config(connect_timeout=3, read_timeout=12, retries={"max_attempts": 2, "mode": "standard"}),
+    )
+
+
+def nova_extract(text: str, model_id: str) -> str:
+    """Amazon Nova via the Bedrock Converse API: same rules, the answer is a forced tool call
+    whose input must match OUTPUT_SCHEMA (still re-validated by parse_donation_text)."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        res = _runtime().converse(
+            modelId=model_id,
+            system=[{"text": SYSTEM + "\n\nAlways answer by calling the record_donation tool exactly once."}],
+            messages=[{"role": "user", "content": [{"text": f"<donation_message>\n{text}\n</donation_message>"}]}],
+            toolConfig={
+                "tools": [{"toolSpec": {
+                    "name": "record_donation",
+                    "description": "Record the donation rows, warnings and unsupported items extracted from the message.",
+                    "inputSchema": {"json": OUTPUT_SCHEMA},
+                }}],
+                "toolChoice": {"tool": {"name": "record_donation"}},
+            },
+            inferenceConfig={"maxTokens": 1024, "temperature": 0},
+        )
+    except ClientError as exc:
+        err = exc.response.get("Error", {})
+        code, msg = err.get("Code", "Error"), " ".join(str(err.get("Message", "")).split())[:200]
+        if code in {"ThrottlingException", "ServiceQuotaExceededException"}:
+            raise AIUnavailable("The AI model is busy right now.") from exc
+        raise AIUnavailable(f"The AI model returned an error ({code}): {msg}") from exc
+    except BotoCoreError as exc:
+        raise AIUnavailable("Could not reach the AI model.") from exc
+    if res.get("stopReason") == "max_tokens":
+        raise AIUnavailable("The AI answer was cut off.")
+    for block in res.get("output", {}).get("message", {}).get("content", []):
+        if "toolUse" in block:
+            return json.dumps(block["toolUse"].get("input", {}))
+    for block in res.get("output", {}).get("message", {}).get("content", []):
+        if "text" in block:  # tolerate a model that answers with plain JSON instead
+            return _strip_fences(block["text"])
+    raise AIUnavailable("The AI model returned no answer.")
+
+
 def bedrock_extract(text: str) -> str:
     model_id = get_settings().bedrock_model_id
     if not model_id:
         raise AIUnavailable("AI parsing is not configured on this deployment.")
+    if is_nova(model_id):
+        return nova_extract(text, model_id)
     try:
         try:
             response = _call(model_id, text, structured=True)

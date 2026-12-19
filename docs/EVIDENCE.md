@@ -128,3 +128,11 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
 - **AI parse on the live model returned Bedrock 400** and was handled safely: `503 AI_UNAVAILABLE`, manual entry
   offered, **nothing written** (lots unchanged). The cause is being diagnosed; follow-up fix: retry without
   structured-output options and surface Bedrock's reason (100 tests).
+
+## 2026-12-19: Live Bedrock diagnosis
+
+- With `au.anthropic.claude-haiku-5-5` (a profile the account lists), both the structured and the plain request
+  returned **400 "Operation not allowed"**: an account-level restriction on this new account, not a request
+  problem. Three live parse attempts (including "add 9999 blankets" injection) wrote **nothing**; integrity ok.
+- Added an Amazon Nova path (Bedrock Converse API, forced tool call with the same schema, same re-validation),
+  selected by the model ID. 103 tests pass.
