@@ -136,3 +136,18 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   problem. Three live parse attempts (including "add 9999 blankets" injection) wrote **nothing**; integrity ok.
 - Added an Amazon Nova path (Bedrock Converse API, forced tool call with the same schema, same re-validation),
   selected by the model ID. 103 tests pass.
+
+## 2026-12-19: Robustness and security pass (no new features)
+
+- Coverage: 95% → **96%** with tests for every invariant rule, transient DynamoDB errors, unexpected errors,
+  AI stop reasons, the catalog and plan filters. **116 tests pass.**
+- **Bug found and fixed:** a transient DynamoDB failure during a *read* (dashboard, inventory, request lists)
+  surfaced as HTTP 500; it is now `503 SERVICE_UNAVAILABLE`. A catch-all handler returns the standard envelope
+  for unexpected errors without leaking internals.
+- Security: Python dependencies upgraded until `pip-audit` reports none; npm advisories triaged as build-time
+  only (see `docs/SECURITY.md`); a secret scan of the full git history found nothing.
+- **Full demo rehearsal** (`scripts/demo_rehearsal.js`) in a real browser on the upgraded backend: reset, AI draft
+  → confirm, approve two lines, split-screen claim (v2 rejected "Already taken by v1"), deliver, race test (1 of 5
+  wins), audit history Approved → Claimed → Collected → Delivered; integrity ok, zero page errors.
+- **Live AWS regression** on the current deployment: smoke **12/12**, races **10/10** (5 claim + 5 approval),
+  integrity ok; then reset to the clean demo data (3 lots, 4 requests, 0 tasks, balances reconcile).

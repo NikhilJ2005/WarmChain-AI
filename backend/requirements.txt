@@ -1,6 +1,8 @@
 # Runtime dependencies packaged into the Lambda function by `sam build`.
-fastapi==0.115.6
-pydantic==2.10.4
-mangum==0.19.0
+# Audited with pip-audit on 2026-12-19: no known vulnerabilities.
+fastapi==0.168.3
+starlette==1.11.2
+pydantic==2.14.4
+mangum==0.22.0
 boto3==1.35.90
 anthropic[bedrock]==2.23.0
