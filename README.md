@@ -7,8 +7,7 @@ accurate when two volunteers claim the same bundle, or a shelter's needs change 
 WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
 validated, version-checked transaction can change stock.
 
-> Status: **Milestone E** (dashboard and audit log) is done. AI donation parsing (Amazon Bedrock) and release prep come
-> next (see [`docs/PLAN.md`](docs/PLAN.md)).
+> Status: **feature complete** (Milestones A–F). Remaining: release polish, the demo video and the write-up.
 
 ## Architecture
 
@@ -82,6 +81,16 @@ All four tables should read `ACTIVE` with `"endpoint": "aws"`. If you don't have
 sam deploy --parameter-overrides Stage=dev CorsOrigins=https://main.example.amplifyapp.com
 ```
 
+## AI donation intake (Amazon Bedrock)
+
+Paste a message such as *"Central received 35 blankets, 12 jackets and 18 sweaters. Someone may bring more tomorrow."*
+and Claude (Haiku 5.5 on Bedrock, JSON-schema constrained output) drafts editable rows. The model **cannot write**:
+its output is re-validated (closed item list, whole quantities 1–10,000), uncertain points are flagged for the
+organizer, future or vague amounts become warnings, and only the organizer's normal `POST /donations/confirm`
+changes stock. The message is wrapped as untrusted data. Timeouts, refusals and malformed output return
+`503 AI_UNAVAILABLE`, and manual entry always works. Enable it by deploying with `BedrockModelId=<model or
+inference-profile ID enabled in your Bedrock console>`.
+
 ## Demo reset
 
 `POST /admin/reset` wipes all four tables and loads a clean synthetic scenario: 120 blankets at Central Hall
@@ -130,6 +139,7 @@ Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one e
 |---|---|
 | `GET /health` | ✅ Real DynamoDB table status; AI configuration reported, not called |
 | `GET /catalog` | ✅ Fixed synthetic item types, collection points, shelters, priorities |
+| `POST /donations/parse` | ✅ Claude on Amazon Bedrock drafts rows from a free-text message; **read-only**, re-validated, 503 + manual fallback on any failure |
 | `POST /donations/confirm` | ✅ One lot per row; all rows + receipt in one transaction (organizer) |
 | `GET /inventory` | ✅ Lots + totals by item and point, aggregated from lot records |
 | `POST /requests`, `GET /requests[/{id}]` | ✅ Create (organizer); list in allocation order |

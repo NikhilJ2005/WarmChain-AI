@@ -12,7 +12,7 @@ from mangum import Mangum
 
 from app.config import APP_VERSION, get_settings
 from app.errors import install_error_handlers
-from app.routers import admin, catalog, dashboard, donations, health, inventory, plans, requests, tasks
+from app.routers import admin, ai, catalog, dashboard, donations, health, inventory, plans, requests, tasks
 
 API_PREFIX = "/api/v1"
 
@@ -35,7 +35,7 @@ def create_app() -> FastAPI:
         expose_headers=["Idempotent-Replayed"],
     )
     install_error_handlers(app)
-    for module in (health, catalog, dashboard, donations, inventory, requests, plans, tasks, admin):
+    for module in (health, catalog, dashboard, ai, donations, inventory, requests, plans, tasks, admin):
         app.include_router(module.router, prefix=API_PREFIX)
     return app
 

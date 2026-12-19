@@ -294,3 +294,12 @@ export const getAudit = (params: { limit?: number; offset?: number; action?: str
   Object.entries(params).forEach(([k, v]) => v !== undefined && v !== "" && q.set(k, String(v)));
   return request<AuditPage>(`/audit?${q.toString()}`);
 };
+
+// ---------- AI intake ----------
+
+export type DraftRow = { item_type: string; quantity: number; collection_point: string | null; needs_review: boolean };
+export type DonationDraft = { rows: DraftRow[]; warnings: string[]; unsupported_items: string[]; model_id: string };
+
+/** Read-only: drafts rows from free text with Claude on Bedrock. Nothing is saved. */
+export const parseDonation = (text: string, actor: string) =>
+  request<DonationDraft>("/donations/parse", { method: "POST", body: JSON.stringify({ text }), headers: { "X-Actor": actor } });

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, ErrorAlert, Num, Select, SuccessAlert, TextInput, capitalize, quantityError } from "@/components/ui";
-import { confirmDonation, getInventory, type Catalog, type DonationConfirmed, type DonationRowInput } from "@/lib/api";
+import { ApiError, confirmDonation, getInventory, parseDonation, type Catalog, type DonationConfirmed, type DonationDraft, type DonationRowInput } from "@/lib/api";
 import { usePersona } from "@/lib/persona";
 import { useApiData } from "@/lib/useApiData";
 import { useCatalog } from "@/lib/useCatalog";
 import { useOperation } from "@/lib/useOperation";
 
-type DraftRow = { id: number; collection_point: string; item_type: string; quantity: string; source_ref: string };
+type DraftRow = { id: number; collection_point: string; item_type: string; quantity: string; source_ref: string; review?: boolean };
 
 let nextId = 1;
 const blankRow = (catalog: Catalog, prev?: DraftRow): DraftRow => ({
@@ -21,6 +21,7 @@ const blankRow = (catalog: Catalog, prev?: DraftRow): DraftRow => ({
 
 export default function DonationsPage() {
   const { data: catalog, error: catalogError } = useCatalog();
+  const [rows, setRows] = useState<DraftRow[] | null>(null);
   return (
     <div className="space-y-6">
       <div>
@@ -30,15 +31,20 @@ export default function DonationsPage() {
         </p>
       </div>
       <ErrorAlert error={catalogError} />
-      {catalog && <DonationForm catalog={catalog} />}
+      {catalog && <AiIntake catalog={catalog} onDraft={setRows} />}
+      {catalog && (
+        <DonationForm catalog={catalog} rows={rows ?? [blankRow(catalog)]}
+          setRows={(fn) => setRows((prev) => fn(prev ?? [blankRow(catalog)]))} />
+      )}
       {catalog && <InventoryCard catalog={catalog} />}
     </div>
   );
 }
 
-function DonationForm({ catalog }: { catalog: Catalog }) {
+function DonationForm({ catalog, rows, setRows }: {
+  catalog: Catalog; rows: DraftRow[]; setRows: (fn: (rs: DraftRow[]) => DraftRow[]) => void;
+}) {
   const { actor, isOrganizer } = usePersona();
-  const [rows, setRows] = useState<DraftRow[]>(() => [blankRow(catalog)]);
   const [touched, setTouched] = useState(false);
   const [confirmed, setConfirmed] = useState<DonationConfirmed | null>(null);
 
@@ -48,7 +54,7 @@ function DonationForm({ catalog }: { catalog: Catalog }) {
   );
   const op = useOperation(send);
 
-  const errors = rows.map((r) => quantityError(r.quantity, catalog.max_quantity));
+  const errors = rows.map((r) => quantityError(r.quantity, catalog.max_quantity) ?? (r.collection_point ? null : "Choose a collection point"));
   const valid = errors.every((e) => e === null);
   const totalUnits = valid ? rows.reduce((sum, r) => sum + Number(r.quantity), 0) : null;
 
@@ -66,7 +72,7 @@ function DonationForm({ catalog }: { catalog: Catalog }) {
     const result = await op.run(input);
     if (result) {
       setConfirmed(result);
-      setRows([blankRow(catalog, rows[0])]);
+      setRows(() => [blankRow(catalog, rows[0])]);
       setTouched(false);
       window.dispatchEvent(new Event("warmchain:inventory-changed"));
     }
@@ -93,8 +99,11 @@ function DonationForm({ catalog }: { catalog: Catalog }) {
             <fieldset key={row.id} className="grid grid-cols-12 items-start gap-3">
               <legend className="sr-only">Row {i + 1}</legend>
               <div className="col-span-3">
-                <Select label="Collection point" value={row.collection_point} options={pointOptions}
-                  onChange={(e) => update(row.id, { collection_point: e.target.value })} />
+                <Select label="Collection point" value={row.collection_point}
+                  options={row.collection_point ? pointOptions : [["", "Choose…"], ...pointOptions]}
+                  aria-invalid={touched && !row.collection_point}
+                  onChange={(e) => update(row.id, { collection_point: e.target.value, review: false })} />
+                {row.review && <p className="mt-1 text-xs text-amber-700">AI could not tell the point: choose it</p>}
               </div>
               <div className="col-span-2">
                 <Select label="Item" value={row.item_type} options={itemOptions}
@@ -204,6 +213,80 @@ function InventoryCard({ catalog }: { catalog: Catalog }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Paste a messy message; Claude on Bedrock drafts rows; the organizer reviews them in the form below. */
+function AiIntake({ catalog, onDraft }: { catalog: Catalog; onDraft: (rows: DraftRow[]) => void }) {
+  const { actor, isOrganizer } = usePersona();
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [draft, setDraft] = useState<DonationDraft | null>(null);
+
+  const read = async () => {
+    setPending(true);
+    setError(null);
+    setDraft(null);
+    try {
+      const d = await parseDonation(text, actor);
+      setDraft(d);
+      if (d.rows.length) {
+        onDraft(d.rows.map((r) => ({
+          ...blankRow(catalog),
+          item_type: r.item_type,
+          quantity: String(r.quantity),
+          collection_point: r.collection_point ?? "",
+          source_ref: "from message",
+          review: r.needs_review,
+        })));
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, "UNEXPECTED", "AI parsing failed."));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Card title="Paste a donation message (AI draft)">
+      <p className="mb-3 text-sm text-slate-600">
+        Claude on Amazon Bedrock turns a message into draft rows below. <strong>Nothing is saved</strong> until you
+        review the rows and press Confirm; the AI can never change stock by itself.
+      </p>
+      <textarea
+        aria-label="Donation message"
+        rows={3}
+        maxLength={1000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="e.g. Central received 35 blankets, 12 jackets and 18 sweaters. Someone may bring more tomorrow."
+        className="w-full rounded-md border border-slate-300 p-2.5 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+      />
+      <div className="mt-2 flex items-center gap-3">
+        <Button disabled={pending || !isOrganizer || text.trim().length < 3} onClick={() => void read()}>
+          {pending ? "Reading…" : "Read with AI"}
+        </Button>
+        <span className="text-xs text-slate-500">{text.length}/1000</span>
+      </div>
+      {error && (
+        <div role="alert" className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {error.message} <span className="font-mono text-xs">({error.code})</span>
+        </div>
+      )}
+      {draft && (
+        <div className="mt-3 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+          <p className="font-medium">
+            {draft.rows.length
+              ? `Drafted ${draft.rows.length} row${draft.rows.length === 1 ? "" : "s"} below. Check them, then confirm.`
+              : "No donation rows found in this message."}
+          </p>
+          {[...draft.warnings, ...draft.unsupported_items.map((u) => `Not a supported item, ignored: ${u}`)].map((w, i) => (
+            <p key={i} className="mt-1">⚠ {w}</p>
+          ))}
         </div>
       )}
     </Card>

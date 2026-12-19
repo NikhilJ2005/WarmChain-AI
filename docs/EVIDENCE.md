@@ -103,3 +103,16 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   40 reserved + 60 delivered, the pipeline showed 1 open / 1 claimed / 1 delivered with 40 units in
   transit, and the balance badge was green. The audit history of one task read
   Approved → Claimed → Collected → Delivered.
+
+## 2026-12-19: Milestone F, AI intake (local; model replaced by a fake in tests)
+
+- Backend tests: **98 passed**. T10: PDF example drafted into 3 rows and nothing written; unknown collection
+  point flagged, impossible quantities dropped with warnings; malformed output (not JSON, unknown item,
+  wrong shape) gives 503 `AI_UNAVAILABLE` and nothing written; timeout and unconfigured model give 503; a prompt
+  injection asking to reset or add stock produced no rows and **no writes** (the endpoint has no write path);
+  volunteer 403; 1000-character limit.
+- Real Bedrock client path exercised with deliberately fake credentials: the request reached AWS and was
+  rejected 403, which was handled as `AI_UNAVAILABLE` (request shape valid, failure path safe). **Not yet run
+  against a real model**: pending deploy with `BedrockModelId`.
+- Browser run (fake model): message gave 3 draft rows plus warnings; Confirm was blocked until the organizer
+  chose the missing collection point; stock changed only after Confirm (35 blankets, 12 jackets, 18 sweaters).
