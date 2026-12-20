@@ -19,6 +19,15 @@ Parameters:
     Default: ""
     NoEcho: true
     Description: Shared key for POST /admin/reset (12+ characters). Empty disables reset. Never commit it.
+  GeminiApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Optional fallback AI provider key (Google AI Studio), used only if Bedrock is unavailable. Never commit it.
+  GeminiModel:
+    Type: String
+    Default: gemini-2.5-flash
+    Description: Gemini model name for the fallback provider.
   BedrockModelId:
     Type: String
     Default: ""
@@ -112,6 +121,8 @@ Resources:
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           CORS_ORIGINS: !Ref CorsOrigins
           DEMO_RESET_KEY: !Ref DemoResetKey
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          GEMINI_MODEL: !Ref GeminiModel
       # Least privilege: CRUD (incl. TransactWriteItems' per-item actions and
       # ConditionCheckItem) on these four tables only.
       Policies:

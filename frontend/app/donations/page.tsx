@@ -258,8 +258,8 @@ function AiIntake({ catalog, onDraft }: { catalog: Catalog; onDraft: (rows: Draf
   return (
     <Card title="Paste a donation message (AI draft)">
       <p className="mb-3 text-sm text-slate-600">
-        Claude on Amazon Bedrock turns a message into draft rows below. <strong>Nothing is saved</strong> until you
-        review the rows and press Confirm; the AI can never change stock by itself.
+        AI (Amazon Bedrock first, with a fallback provider) turns a message into draft rows below.{" "}
+        <strong>Nothing is saved</strong> until you review the rows and press Confirm; the AI can never change stock by itself.
       </p>
       <textarea
         aria-label="Donation message"
@@ -288,6 +288,7 @@ function AiIntake({ catalog, onDraft }: { catalog: Catalog; onDraft: (rows: Draf
               ? `Drafted ${draft.rows.length} row${draft.rows.length === 1 ? "" : "s"} below. Check them, then confirm.`
               : "No donation rows found in this message."}
           </p>
+          <p className="mt-1 text-xs text-sky-700">Drafted by {draft.model_id}</p>
           {[...draft.warnings, ...draft.unsupported_items.map((u) => `Not a supported item, ignored: ${u}`)].map((w, i) => (
             <p key={i} className="mt-1">⚠ {w}</p>
           ))}

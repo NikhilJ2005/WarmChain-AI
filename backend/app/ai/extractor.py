@@ -224,9 +224,75 @@ def bedrock_extract(text: str) -> str:
     return _strip_fences(text_blocks[0])
 
 
-def parse_donation_text(text: str, extract: Extractor = bedrock_extract) -> DonationDraft:
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def gemini_extract(text: str) -> str:
+    """Fallback provider (Google Gemini, REST). Same rules; JSON-only output requested; still re-validated."""
+    import urllib.error
+    import urllib.request
+
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise AIUnavailable("No fallback AI provider is configured.")
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM + "\n\nReply with ONLY a JSON object matching this JSON Schema:\n"
+                                         + json.dumps(OUTPUT_SCHEMA)}]},
+        "contents": [{"role": "user", "parts": [{"text": f"<donation_message>\n{text}\n</donation_message>"}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0, "maxOutputTokens": 1024},
+    }
+    req = urllib.request.Request(
+        GEMINI_URL.format(model=settings.gemini_model),
+        data=json.dumps(body).encode(),
+        method="POST",
+        headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as res:
+            data = json.loads(res.read())
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = " ".join(str(json.loads(exc.read()).get("error", {}).get("message", "")).split())[:160]
+        except Exception:  # noqa: BLE001 - best-effort reason only
+            pass
+        raise AIUnavailable(f"The fallback AI returned an error ({exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise AIUnavailable("Could not reach the fallback AI.") from exc
+    try:
+        candidate = data["candidates"][0]
+        if candidate.get("finishReason") not in (None, "STOP"):
+            raise AIUnavailable(f"The fallback AI stopped early ({candidate.get('finishReason')}).")
+        return _strip_fences(candidate["content"]["parts"][0]["text"])
+    except (KeyError, IndexError, TypeError) as exc:
+        raise AIUnavailable("The fallback AI returned no answer.") from exc
+
+
+def extract_with_fallback(text: str) -> tuple[str, str]:
+    """Bedrock first; if it is unavailable, the configured fallback provider. Returns (json_text, provider)."""
+    settings = get_settings()
+    reasons: list[str] = []
+    if settings.bedrock_model_id:
+        try:
+            return bedrock_extract(text), f"Amazon Bedrock · {settings.bedrock_model_id}"
+        except AIUnavailable as exc:
+            reasons.append(f"Bedrock: {exc}")
+    if settings.gemini_api_key:
+        try:
+            return gemini_extract(text), f"Gemini · {settings.gemini_model} (fallback: Bedrock unavailable)"
+        except AIUnavailable as exc:
+            reasons.append(f"Fallback: {exc}")
+    if not reasons:
+        raise AIUnavailable("AI parsing is not configured on this deployment.")
+    raise AIUnavailable(" | ".join(reasons))
+
+
+def parse_donation_text(text: str, extract: Extractor | None = None) -> DonationDraft:
     """Run the model, then re-validate everything it said. Never trusts its output."""
-    raw_json = extract(text)
+    if extract is None:
+        raw_json, provider = extract_with_fallback(text)
+    else:
+        raw_json, provider = extract(text), "test"
     try:
         raw = _Raw.model_validate(json.loads(raw_json))
     except (json.JSONDecodeError, ValidationError) as exc:
@@ -242,5 +308,4 @@ def parse_donation_text(text: str, extract: Extractor = bedrock_extract) -> Dona
         rows.append(DraftRow(item_type=r.item_type, quantity=r.quantity, collection_point=point, needs_review=point is None))
     if any(r.needs_review for r in rows):
         warnings.append("Collection point not stated for some rows: choose it before confirming.")
-    return DonationDraft(rows=rows, warnings=warnings, unsupported_items=raw.unsupported_items,
-                         model_id=get_settings().bedrock_model_id or "test")
+    return DonationDraft(rows=rows, warnings=warnings, unsupported_items=raw.unsupported_items, model_id=provider)

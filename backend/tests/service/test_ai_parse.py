@@ -201,3 +201,109 @@ def test_nova_plain_text_json_is_tolerated_but_still_validated(monkeypatch):
         ex.parse_donation_text("1 laptop")
     from app.config import get_settings
     get_settings.cache_clear()
+
+
+# ---------- fallback chain: Bedrock first, then Gemini ----------
+
+class _FakeHTTP:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return json.dumps(self.payload).encode()
+
+
+GEMINI_OK = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": json.dumps({
+    "rows": [{"item_type": "blanket", "quantity": 35, "collection_point": "central"}],
+    "warnings": ["'more tomorrow' is not confirmed"], "unsupported_items": []})}]}}]}
+
+
+def _configure(monkeypatch, bedrock="apac.amazon.nova-lite-v1:0", gemini_key="test-gemini-key-123"):
+    from app.config import get_settings
+
+    if bedrock:
+        monkeypatch.setenv("BEDROCK_MODEL_ID", bedrock)
+    if gemini_key:
+        monkeypatch.setenv("GEMINI_API_KEY", gemini_key)
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    import urllib.request
+
+    seen = {}
+
+    def install(payload=GEMINI_OK, error=None):
+        def fake_urlopen(req, timeout=None):
+            seen["url"], seen["headers"], seen["body"] = req.full_url, dict(req.header_items()), json.loads(req.data)
+            if error:
+                raise error
+            return _FakeHTTP(payload)
+        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        return seen
+
+    yield install
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+
+def test_bedrock_blocked_falls_back_to_gemini(monkeypatch, gemini, ddb):
+    from app.ai import extractor
+
+    _configure(monkeypatch)
+    monkeypatch.setattr(extractor, "bedrock_extract", lambda t: (_ for _ in ()).throw(AIUnavailable("Operation not allowed")))
+    seen = gemini()
+    draft = extractor.parse_donation_text("Central received 35 blankets. More tomorrow.")
+    assert [(r.item_type.value, r.quantity) for r in draft.rows] == [("blanket", 35)]
+    assert draft.model_id.startswith("Gemini") and "fallback" in draft.model_id
+    # The key travels in a header, never in the URL (URLs end up in logs).
+    assert "test-gemini-key-123" not in seen["url"] and seen["headers"].get("X-goog-api-key") == "test-gemini-key-123"
+    assert seen["body"]["generationConfig"]["responseMimeType"] == "application/json"
+    assert "<donation_message>" in seen["body"]["contents"][0]["parts"][0]["text"]
+    # And it never leaks into API responses.
+    assert "test-gemini-key-123" not in TestClient(create_app()).get("/api/v1/health").text
+
+
+def test_both_providers_failing_reports_both_and_writes_nothing(monkeypatch, gemini, ddb):
+    import io
+    import urllib.error
+
+    from app.ai import extractor
+
+    _configure(monkeypatch)
+    monkeypatch.setattr(extractor, "bedrock_extract", lambda t: (_ for _ in ()).throw(AIUnavailable("Operation not allowed")))
+    err = urllib.error.HTTPError("u", 400, "bad", {}, io.BytesIO(b'{"error": {"message": "API key not valid"}}'))
+    gemini(error=err)
+    res = TestClient(create_app()).post("/api/v1/donations/parse", json={"text": MSG}, headers=ORG)
+    assert res.status_code == 503
+    msg = res.json()["error"]["message"]
+    assert "Bedrock: Operation not allowed" in msg and "API key not valid" in msg
+    assert count_items(ddb, "inventory") == 0
+
+
+def test_gemini_safety_stop_and_bad_json_are_unavailable(monkeypatch, gemini):
+    from app.ai import extractor
+
+    _configure(monkeypatch, bedrock=None)
+    gemini({"candidates": [{"finishReason": "SAFETY", "content": {"parts": [{"text": ""}]}}]})
+    with pytest.raises(AIUnavailable) as exc:
+        extractor.parse_donation_text("35 blankets")
+    assert "SAFETY" in str(exc.value)
+    gemini({"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "sure! here you go"}]}}]})
+    with pytest.raises(AIUnavailable):
+        extractor.parse_donation_text("35 blankets")
+
+
+def test_gemini_only_configuration_is_used_directly(monkeypatch, gemini):
+    from app.ai import extractor
+
+    _configure(monkeypatch, bedrock=None)
+    gemini()
+    assert extractor.parse_donation_text("35 blankets at central").rows[0].quantity == 35
