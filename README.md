@@ -185,8 +185,12 @@ Interactive docs are at `/api/v1/docs`.
   streamed to an analytics store for the audit.
 - **The planner is a priority-based feasible allocator**, not a global optimiser (no routing or fairness balancing).
 - **One workspace, one region**, and synthetic data only. No real beneficiary information is stored.
-- The global Bedrock inference profile may serve requests outside `ap-southeast-2`; a regional profile would be
-  used where data residency matters.
+- **AI drafting is not live on the hackathon account.** Bedrock answers `Operation not allowed` for every model we
+  tried (Claude Haiku 5.5 and Amazon Nova Lite), consistent with new-account verification still pending. The
+  feature is built and tested, and the app degrades safely: the AI box reports it is unavailable, **nothing is
+  written**, and manual entry covers the full workflow. It needs no code change once access is granted.
+- The configured `apac.` Nova inference profile may serve requests from other Asia-Pacific regions; a single-region
+  model would be used where strict data residency matters.
 
 ## Repository layout
 

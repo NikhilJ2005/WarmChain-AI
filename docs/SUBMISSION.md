@@ -44,6 +44,9 @@ reconcile" check and an audit log show that every blanket is counted exactly onc
 - Demo personas instead of real authentication (production: Amazon Cognito).
 - Bounded table scans for reads, fine for one organizer; production would add access-pattern indexes.
 - The planner is a priority-based feasible allocator, not a global optimiser; no routing.
+- **AI drafting is not live on our account:** Bedrock refuses every model ("Operation not allowed", consistent with
+  pending account verification). The feature is built and tested and fails safe: nothing is written, and manual entry
+  covers the whole workflow. It works without code changes once Bedrock access is granted.
 - Receipts instead of DynamoDB client request tokens, chosen deliberately so that legitimate client retries are
   never rejected.
 - Robustness evidence beyond unit tests: an 8,000-step chaos soak (0 server errors, 0 invariant violations) and
