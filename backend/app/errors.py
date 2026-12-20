@@ -9,6 +9,7 @@ actor is 401, the wrong role 403, a missing Idempotency-Key 400.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -80,6 +81,19 @@ def install_error_handlers(app: FastAPI) -> None:
             for err in exc.errors()
         ]
         return _envelope(422, "VALIDATION_ERROR", "Some fields are invalid.", {"fields": fields})
+
+    from app.repo.dynamo import StoreUnavailable  # local import: repo depends on config only
+
+    @app.exception_handler(StoreUnavailable)
+    async def _store(_: Request, exc: StoreUnavailable):
+        # Transient DynamoDB trouble on reads (writes are mapped in run_operation).
+        return _envelope(503, "SERVICE_UNAVAILABLE", "The database is temporarily unavailable. Please try again.")
+
+    @app.exception_handler(Exception)
+    async def _unexpected(_: Request, exc: Exception):
+        # Never leak internals to the client; full traceback goes to CloudWatch Logs.
+        logging.getLogger("warmchain").exception("unhandled error: %s", exc)
+        return _envelope(500, "INTERNAL_ERROR", "Something went wrong on our side. Nothing was half-saved: changes are all-or-nothing.")
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException):

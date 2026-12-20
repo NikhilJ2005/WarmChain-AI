@@ -89,3 +89,115 @@ def test_parse_is_organizer_only_and_bounded(ddb):
     c = client_with(ddb, returns({"rows": [], "warnings": [], "unsupported_items": []}))
     assert c.post("/api/v1/donations/parse", json={"text": MSG}, headers={"X-Actor": "volunteer:v1"}).status_code == 403
     assert c.post("/api/v1/donations/parse", json={"text": "x" * 1001}, headers=ORG).status_code == 422
+
+
+class _Resp:
+    def __init__(self, text, stop="end_turn"):
+        self.stop_reason = stop
+        self.content = [type("B", (), {"type": "text", "text": text})()]
+
+
+def _bad_request(msg):
+    import anthropic
+    import httpx2 as httpx
+
+    req = httpx.Request("POST", "https://bedrock-runtime.example/model/x/invoke")
+    return anthropic.BadRequestError(msg, response=httpx.Response(400, request=req), body=None)
+
+
+def test_bedrock_retries_once_without_structured_options(monkeypatch):
+    from app.ai import extractor
+
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "global.anthropic.claude-haiku-5-5")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    calls = []
+
+    def fake_call(model_id, text, structured):
+        calls.append(structured)
+        if structured:
+            raise _bad_request("output_config: Extra inputs are not permitted")
+        return _Resp('```json\n{"rows": [{"item_type": "blanket", "quantity": 35, "collection_point": "central"}], '
+                     '"warnings": [], "unsupported_items": []}\n```')
+
+    monkeypatch.setattr(extractor, "_call", fake_call)
+    draft = extractor.parse_donation_text("Central received 35 blankets")
+    assert calls == [True, False]
+    assert [(r.item_type.value, r.quantity) for r in draft.rows] == [("blanket", 35)]
+    get_settings.cache_clear()
+
+
+def test_bedrock_both_attempts_rejected_reports_reasons(monkeypatch):
+    from app.ai import extractor
+
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "bad-id")
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+    def fake_call(model_id, text, structured):
+        raise _bad_request("The provided model identifier is invalid.")
+
+    monkeypatch.setattr(extractor, "_call", fake_call)
+    with pytest.raises(AIUnavailable) as exc:
+        extractor.bedrock_extract("35 blankets")
+    assert "model identifier is invalid" in str(exc.value)
+    get_settings.cache_clear()
+
+
+class _FakeRuntime:
+    def __init__(self, response=None, error=None):
+        self.response, self.error, self.kwargs = response, error, None
+
+    def converse(self, **kwargs):
+        self.kwargs = kwargs
+        if self.error:
+            raise self.error
+        return self.response
+
+
+def _nova(monkeypatch, runtime):
+    from app.ai import extractor
+    from app.config import get_settings
+
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "au.amazon.nova-lite-v1:0")
+    get_settings.cache_clear()
+    monkeypatch.setattr(extractor, "_runtime", lambda: runtime)
+    return extractor
+
+
+def test_nova_converse_tool_call_becomes_a_validated_draft(monkeypatch):
+    rt = _FakeRuntime({"stopReason": "tool_use", "output": {"message": {"content": [{"toolUse": {
+        "name": "record_donation", "input": {
+            "rows": [{"item_type": "jacket", "quantity": 15, "collection_point": "north"},
+                     {"item_type": "sweater", "quantity": 10, "collection_point": "north"}],
+            "warnings": [], "unsupported_items": ["scarves"]}}}]}}})
+    ex = _nova(monkeypatch, rt)
+    draft = ex.parse_donation_text("North got 15 coats and 10 jumpers, plus some scarves.")
+    assert [(r.item_type.value, r.quantity, r.collection_point) for r in draft.rows] == [("jacket", 15, "north"), ("sweater", 10, "north")]
+    assert draft.unsupported_items == ["scarves"]
+    assert rt.kwargs["toolConfig"]["toolChoice"] == {"tool": {"name": "record_donation"}}
+    assert "<donation_message>" in rt.kwargs["messages"][0]["content"][0]["text"]
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+
+def test_nova_access_error_is_reported_with_reason(monkeypatch):
+    from botocore.exceptions import ClientError
+
+    err = ClientError({"Error": {"Code": "AccessDeniedException", "Message": "Operation not allowed"}}, "Converse")
+    ex = _nova(monkeypatch, _FakeRuntime(error=err))
+    with pytest.raises(AIUnavailable) as exc:
+        ex.bedrock_extract("35 blankets")
+    assert "AccessDeniedException" in str(exc.value) and "Operation not allowed" in str(exc.value)
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+
+def test_nova_plain_text_json_is_tolerated_but_still_validated(monkeypatch):
+    rt = _FakeRuntime({"stopReason": "end_turn", "output": {"message": {"content": [{"text":
+        '```json\n{"rows": [{"item_type": "laptop", "quantity": 1, "collection_point": "central"}], "warnings": [], "unsupported_items": []}\n```'}]}}})
+    ex = _nova(monkeypatch, rt)
+    with pytest.raises(AIUnavailable):  # unknown item fails strict validation
+        ex.parse_donation_text("1 laptop")
+    from app.config import get_settings
+    get_settings.cache_clear()

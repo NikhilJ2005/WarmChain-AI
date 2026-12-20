@@ -1,178 +1,202 @@
 # ❄️ WarmChain AI
 
-**Turn a pile of donated blankets and jackets into confirmed, tracked deliveries to various  winter shelters.**
+**Turn a pile of donated blankets and jackets into confirmed, tracked deliveries to winter shelters, without
+ever double-counting a blanket.**
 
-Built for **AWS Winter Hacks 2026** (brief: *Blanket Run*). The hard part of the brief is keeping stock
-accurate when two volunteers claim the same bundle, or a shelter's needs change mid-route.
-WarmChain solves it with **conditional DynamoDB transactions**: an AI model may *draft* a donation, but only a
-validated, version-checked transaction can change stock.
+Built for **AWS Winter Hacks 2026** (brief: *Blanket Run*).
 
-> Status: **feature complete** (Milestones A–F). Remaining: release polish, the demo video and the write-up.
+> 🎥 **Demo video:** _link added at submission_ · 🌐 **Live app:** _Amplify URL added at submission_
+>
+> All shelters, volunteers and donations in this project are **synthetic**.
+
+---
+
+## The problem
+
+One volunteer organizer, one winter night. Donations arrive at two collection points, three shelters ask for
+blankets, and volunteers pick up bundles to deliver. Done with group chats and spreadsheets:
+
+- **Two volunteers claim the same bundle.** One drives across town for nothing, and another shelter waits.
+- **Stock goes wrong.** The same 60 blankets get promised twice, or counts drift until nobody trusts them.
+- **A shelter's needs change mid-route.** Goods already in a car have nowhere sensible to go.
+
+The brief names exactly these as **the hard part**. WarmChain is built around solving them, and **proving** it.
+
+## What WarmChain does
+
+| Step | Who | What happens |
+|---|---|---|
+| 1. Record donations | Organizer | Type rows, or **paste a message and let Claude (on Amazon Bedrock) draft them** for review |
+| 2. Collect demand | Organizer | Shelters' requests with priority: urgent, high, normal |
+| 3. Plan | Organizer | A deterministic planner shows who gets what, and **what is still short** (120 blankets vs 150 needed → 30 short) |
+| 4. Approve | Organizer | One click reserves stock and opens a delivery task, **in one atomic transaction** |
+| 5. Deliver | Volunteers | Claim → collect → deliver. **Only one volunteer can ever win a claim** |
+| 6. Trust | Everyone | Live dashboard, a "balances reconcile" check, and an audit log of every change |
+
+<p>
+  <img src="docs/screenshots/dashboard.png" width="49%" alt="Dashboard: stock per item, 30 short, delivery pipeline, recent activity">
+  <img src="docs/screenshots/planner.png" width="49%" alt="Allocation plan: 120 available, 150 needed, 30 short">
+</p>
+
+## The hard part, solved and proven
+
+Every state change is **one DynamoDB `TransactWriteItems`** whose items carry **conditions**. If any condition
+fails, nothing is written.
+
+| Situation | Guard inside the transaction | Result |
+|---|---|---|
+| Two volunteers claim one bundle | `status = OPEN AND version = :v AND attribute_not_exists(volunteer_id)` | Exactly one wins; the other gets **409 "Already taken by v1"** |
+| Two approvals race for the last blanket | `available_qty >= :q` on the lot | Exactly one reservation; stock **never goes negative** |
+| Shelter changes demand after a plan was made | `version = :expected` on the request | **409 `STALE_PLAN`**; the plan refreshes |
+| Shelter's need drops while goods are in a car | Organizer **redirects** the task; the reservation moves in one transaction | Collected goods are never silently released |
+| Network retry, double click | Receipt `Put … attribute_not_exists(operation_id)` in the **same** transaction | Replayed, **never applied twice** |
+
+**Proof on real AWS** (deployed API and real DynamoDB in `ap-southeast-2`;
+[raw results](docs/evidence/)):
+
+| Race, 20 trials each | Result |
+|---|---|
+| Two volunteers claim the same task at the same instant (start spread median 0.6 ms) | **20/20**: exactly one winner, stored owner = winner. Winners split 9 / 11, so neither side is favoured |
+| Two approvals for the last unit | **20/20**: exactly one reservation, never negative |
+| Balance invariants afterwards (43 lots, 40 tasks) | **0 violations** |
+
+<p>
+  <img src="docs/screenshots/claim-conflict.png" width="49%" alt="Volunteer 2 sees: Already taken, this task is claimed by v1">
+  <img src="docs/screenshots/race-test.png" width="49%" alt="Race test: 5 volunteers, exactly one winner, four 409s">
+</p>
+
+## AI that drafts, never decides
+
+Paste *"Central received 35 blankets, 12 jackets and 18 sweaters. Someone may bring more tomorrow."* and
+a model on **Amazon Bedrock** drafts editable rows: Claude Haiku 5.5 (Anthropic SDK) or
+**Amazon Nova Lite** (Bedrock Converse API), chosen by the `BedrockModelId` deploy parameter. Vague or future amounts become warnings, unsupported
+items are listed, and a missing collection point must be chosen by the organizer.
+
+- **Read-only:** the parse endpoint has no write path. Only the organizer's normal, validated confirm changes stock.
+- **Untrusted input:** the message is wrapped as data; output is JSON-schema constrained, then re-validated.
+- **Fails safe:** a timeout, refusal or malformed answer returns `503 AI_UNAVAILABLE`, and manual entry always works.
+- **No API keys:** the Lambda calls Bedrock with its least-privilege IAM role and temporary credentials.
+
+<img src="docs/screenshots/ai-intake.png" width="70%" alt="AI draft: 3 rows, warnings, collection point to choose">
 
 ## Architecture
 
 ```
-Browser (Next.js static export, Tailwind)  ── AWS Amplify Hosting
-        │  HTTPS JSON /api/v1
+Browser (Next.js static export + Tailwind) ── AWS Amplify Hosting
+        │  HTTPS JSON /api/v1  (X-Actor persona, Idempotency-Key)
         ▼
-Amazon API Gateway (HTTP API) ──► AWS Lambda (Python 3.13, arm64)
-                                   FastAPI + Pydantic (via Mangum)
-                                   ├─ domain/    pure, deterministic allocator
-                                   ├─ services/  donations, requests, plans, tasks
-                                   ├─ ai/        Amazon Bedrock (Claude Haiku 5.5): draft only
-                                   └─ repo/      Boto3, TransactWriteItems
-                                          │
+Amazon API Gateway (HTTP API) ──► AWS Lambda (Python 3.13, arm64): FastAPI + Pydantic
+                                   ├─ domain/   pure deterministic allocator + invariant checker
+                                   ├─ services/ donations, requests, plans, approvals, task lifecycle
+                                   ├─ ai/       Claude on Amazon Bedrock (draft only)
+                                   └─ repo/     Boto3: conditional TransactWriteItems
                                           ▼
-              Amazon DynamoDB (on-demand): inventory · requests · tasks (+status GSI) · operations
+          Amazon DynamoDB (on-demand): inventory · requests · tasks (+ status GSI) · operations (receipts)
 ```
 
-All infrastructure is defined in one AWS SAM template ([`template.yaml`](template.yaml)) in **ap-southeast-2**.
-
-## Repository layout
-
-| Path | What it is |
+| AWS service | Why it is here |
 |---|---|
-| `backend/app/` | FastAPI app (`main.py`), config, error envelope, routers, repository layer |
-| `backend/tests/` | Unit + service tests (DynamoDB mocked with moto; never touch AWS) |
-| `frontend/` | Next.js (App Router, static export) + Tailwind |
-| `template.yaml`, `samconfig.toml` | AWS SAM: 4 tables, Lambda, HTTP API, least-privilege IAM |
-| `amplify.yml` | Amplify Hosting build for `frontend/` |
-| `scripts/` | Local-development helpers |
-| `docs/PLAN.md` | Requirements, decisions, milestones |
+| **DynamoDB** | Conditional writes and multi-item transactions make the "one winner" guarantee a database property, not app luck |
+| **Lambda + API Gateway (HTTP API)** | Serverless API; real concurrent requests hit separate Lambda instances, so the race tests are genuine |
+| **Amazon Bedrock** | Donation drafting (Claude or Amazon Nova via the Converse API), called through the Lambda's IAM role (no API keys to manage) |
+| **AWS SAM** | One `template.yaml`: 4 tables, GSI, Lambda, API, least-privilege IAM. One command deploys or deletes it all |
+| **Amplify Hosting** | Static frontend built from `main` on every merge |
 
-## Prerequisites
+## Engineering decisions worth asking about
 
-- Python **3.13**, Node **22**, npm
-- AWS CLI v2 with a named profile for the event account, and the AWS SAM CLI
-- Never commit credentials: the app reads them from your AWS profile (locally) or its IAM role (on Lambda)
+1. **Receipts instead of request tokens.** Each mutation writes its receipt in the same transaction, so a retry of
+   an unknown outcome fails on the receipt and returns the stored result. DynamoDB's `ClientRequestToken` was
+   deliberately not used: rebuilt retries (new timestamps) would be wrongly rejected within its 10-minute window.
+2. **Lot guard is "enough stock", request guard is "exact version".** Two approvals from one large lot both
+   succeed; demand edits still make old plans stale.
+3. **Pure planner.** Priority → age → ID; oldest donation first; preferred point first. 300 randomized property
+   tests check no over-allocation, no over-fill, and order independence.
+4. **Nothing is a separately stored total.** The dashboard and `/integrity` recompute from records, and the
+   invariant `accepted = available + reserved + delivered` (plus task ↔ counter reconciliation) is checked live.
+5. **The audit trail can't lie.** The receipt commits with the change; failed attempts leave no entry (tested).
 
-## Run the tests
+## Testing and evidence
+
+- **98 automated tests** (pytest + moto), run in GitHub Actions on every push with `cfn-lint` and frontend
+  lint/typecheck/build. They cover the plan's T01–T11: invalid input writes nothing, deterministic planning,
+  reservations, competing approvals, claims, duplicate retries, state transitions, cancel, demand edits, AI
+  failures and prompt injection, and the audit.
+- **Live AWS:** `scripts/smoke_live.py` (12 checks) and `scripts/concurrency_harness.py` (barrier-synchronised races).
+- Every result, including what was **not** proven where, is logged in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+
+<img src="docs/screenshots/audit.png" width="70%" alt="Audit log: one task's full history, Approved, Claimed, Collected, Delivered">
+
+## Run it
+
+**Prerequisites:** Python 3.13, Node 22, AWS CLI v2 + SAM CLI, and an AWS login (`aws login`). No credentials are
+ever stored in the repo.
 
 ```bash
-make setup
+sam build
 ```
 
 ```bash
-make test
+sam deploy --parameter-overrides "Stage=dev DemoResetKey=<12+ chars> BedrockModelId=global.anthropic.claude-haiku-5-5"
 ```
 
-## Deploy the backend to AWS
-
-```bash
-aws sts get-caller-identity --profile warmchain
-```
-
-```bash
-AWS_PROFILE=warmchain make deploy
-```
-
-`sam deploy` creates the stack `warmchain-dev` and prints `HealthUrl` and `ApiBaseUrl`. Open `HealthUrl`.
-All four tables should read `ACTIVE` with `"endpoint": "aws"`. If you don't have Python 3.13 locally, run
-`sam build --use-container` first.
-
-## Deploy the frontend (Amplify Hosting)
-
-1. Amplify console → **Create new app** → GitHub → this repository and branch. Amplify detects `amplify.yml`
-   (monorepo, app root `frontend`).
-2. Add the environment variable `NEXT_PUBLIC_API_BASE_URL` = the `ApiBaseUrl` stack output, and deploy.
-3. Optional hardening: redeploy the API with `CorsOrigins` set to the Amplify URL:
-
-```bash
-sam deploy --parameter-overrides Stage=dev CorsOrigins=https://main.example.amplifyapp.com
-```
-
-## AI donation intake (Amazon Bedrock)
-
-Paste a message such as *"Central received 35 blankets, 12 jackets and 18 sweaters. Someone may bring more tomorrow."*
-and Claude (Haiku 5.5 on Bedrock, JSON-schema constrained output) drafts editable rows. The model **cannot write**:
-its output is re-validated (closed item list, whole quantities 1–10,000), uncertain points are flagged for the
-organizer, future or vague amounts become warnings, and only the organizer's normal `POST /donations/confirm`
-changes stock. The message is wrapped as untrusted data. Timeouts, refusals and malformed output return
-`503 AI_UNAVAILABLE`, and manual entry always works. Enable it by deploying with `BedrockModelId=<model or
-inference-profile ID enabled in your Bedrock console>`.
-
-## Demo reset
-
-`POST /admin/reset` wipes all four tables and loads a clean synthetic scenario: 120 blankets at Central Hall
-against 150 needed by three shelters (60 urgent, 40 high, 50 normal), plus jackets and sweaters at North Depot.
-Seeding goes through the normal services, so every record has a receipt and balances reconcile.
-
-It is **disabled unless a demo key is configured**. Set one once at deploy time (12+ characters, your choice,
-never committed). Later plain `sam deploy` runs keep the previous value.
-
-```bash
-sam deploy --parameter-overrides Stage=dev DemoResetKey=<choose-a-long-key>
-```
-
-Then reset from the Dashboard (**Demo controls…**), or from a terminal:
+`sam deploy` prints `ApiBaseUrl` and `HealthUrl`. Then load the demo scenario (120 blankets vs 150 needed):
 
 ```bash
 python scripts/reset_demo.py <ApiBaseUrl>
 ```
 
-## Run locally against real AWS tables
+**Frontend:** connect the repo in **Amplify Hosting** (monorepo root `frontend`, build from `amplify.yml`) with
+the environment variable `NEXT_PUBLIC_API_BASE_URL=<ApiBaseUrl>`. Or run it locally: in `frontend/`, write that
+line to `.env.local`, then `npm install` and `npm run dev`.
 
-```bash
-cp .env.example .env
-```
+**Tests** (no AWS needed): `make setup` then `make test`. **Live checks:** `python scripts/smoke_live.py <ApiBaseUrl>`
+and `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20` (both add synthetic data; reset afterwards).
 
-```bash
-make api
-```
+**Demo reset** (`POST /admin/reset`) is disabled unless `DemoResetKey` is set. It can also be triggered from the
+Dashboard's *Demo controls*.
 
-```bash
-cp frontend/.env.example frontend/.env.local && make web
-```
+## API (base `/api/v1`)
 
-Then open http://localhost:3000.
-
-**Offline (no AWS):** run `make local-db`, then in another terminal run
-`DYNAMODB_ENDPOINT_URL=http://localhost:8001 make local-tables`, and start the API with the same variable.
-The health check reports `"endpoint": "local"`, so a mock is never presented as AWS.
-
-## API
-
-Base path `/api/v1`; interactive docs at `/api/v1/docs`. Errors always use one envelope:
-`{"error": {"code", "message", "details"}}` with 422 validation, 404 not found, 409 conflict, and 503 transient.
-
-| Endpoint | Status |
+| Endpoint | Purpose |
 |---|---|
-| `GET /health` | ✅ Real DynamoDB table status; AI configuration reported, not called |
-| `GET /catalog` | ✅ Fixed synthetic item types, collection points, shelters, priorities |
-| `POST /donations/parse` | ✅ Claude on Amazon Bedrock drafts rows from a free-text message; **read-only**, re-validated, 503 + manual fallback on any failure |
-| `POST /donations/confirm` | ✅ One lot per row; all rows + receipt in one transaction (organizer) |
-| `GET /inventory` | ✅ Lots + totals by item and point, aggregated from lot records |
-| `POST /requests`, `GET /requests[/{id}]` | ✅ Create (organizer); list in allocation order |
-| `PATCH /requests/{id}` | ✅ `expected_version` required; never below reserved + delivered |
-| `POST /plans` | ✅ Deterministic allocation preview with shortages; writes nothing |
-| `POST /allocations/approve` | ✅ One transaction: lot available→reserved, request reserved, one OPEN task, receipt |
-| `GET /tasks` | ✅ Delivery tasks; `?status=` served by the status GSI |
-| `POST /tasks/{id}/claim` | ✅ OPEN → CLAIMED; exactly one concurrent claim wins, others get 409 `TASK_ALREADY_CLAIMED` |
-| `POST /tasks/{id}/release` | ✅ Volunteer returns their own claim before pickup; stock stays reserved |
-| `POST /tasks/{id}/collect`, `/deliver` | ✅ Deliver moves reserved → delivered on lot and request in one transaction |
-| `POST /tasks/{id}/cancel` | ✅ Organizer, before pickup only; reserved → available |
-| `POST /tasks/{id}/redirect` | ✅ Organizer moves an in-flight task to another shelter that still needs the same item |
-| `GET /integrity` | ✅ Recomputes every balance invariant from stored records |
-| `POST /admin/reset` | ✅ Demo-key protected wipe and reseed (disabled without a key) |
-| `GET /dashboard` | ✅ Stock and demand per item, units short after planning, tasks by status, integrity, recent activity |
-| `GET /audit` | ✅ Receipts newest first, filter by action / actor / record ID, paginated |
+| `GET /health`, `GET /integrity` | Real table status; every balance invariant recomputed |
+| `GET /catalog`, `GET /dashboard`, `GET /audit` | Dropdown data; aggregates; receipts newest first (filterable) |
+| `POST /donations/parse` | AI draft from text (organizer, read-only) |
+| `POST /donations/confirm`, `GET /inventory` | One lot per row, all rows atomic; stock with totals |
+| `POST /requests`, `GET /requests[/{id}]`, `PATCH /requests/{id}` | Demand in allocation order; versioned edits, never below reserved + delivered |
+| `POST /plans`, `POST /allocations/approve` | Preview (writes nothing); atomic approval → OPEN task |
+| `GET /tasks[/{id}]`, `POST /tasks/{id}/claim · release · collect · deliver · cancel · redirect` | Volunteer lifecycle |
+| `POST /admin/reset` | Demo-key protected wipe and reseed |
 
-## Proving concurrency safety
+Every change needs `X-Actor` (`organizer:<id>` or `volunteer:<id>`) and an `Idempotency-Key` (UUID). Errors use
+one envelope, `{"error": {"code", "message", "details"}}`: 422 validation, 404, 409 conflict, 503 transient.
+Interactive docs are at `/api/v1/docs`.
 
-```bash
-python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out docs/evidence/concurrency.json
-```
+## Limitations (honest)
 
-Each trial fires two claims for one task, and two approvals for one last unit, at the same instant (threads released by a
-barrier). It then checks what was persisted: exactly one winner, the stored owner is the winner, the lot never goes
-negative, and `GET /integrity` reports zero violations.
+- **Personas are not authentication.** Production would use Amazon Cognito with role claims.
+- **Reads use bounded scans** (fine for one organizer's data). At scale: access-pattern indexes, and receipts
+  streamed to an analytics store for the audit.
+- **The planner is a priority-based feasible allocator**, not a global optimiser (no routing or fairness balancing).
+- **One workspace, one region**, and synthetic data only. No real beneficiary information is stored.
+- The global Bedrock inference profile may serve requests outside `ap-southeast-2`; a regional profile would be
+  used where data residency matters.
 
-**Every change** needs two headers: `X-Actor` (a demo persona such as `organizer:demo` or `volunteer:v1`) and
-`Idempotency-Key` (a UUID per intended action). The change and its receipt commit in one DynamoDB transaction.
-Retrying with the same key and payload returns the original result (header `Idempotent-Replayed: true`) without
-applying it twice; the same key with a different payload is a 409.
+## Repository layout
 
-## AI tools used
+| Path | Contents |
+|---|---|
+| `backend/app/domain/` | `allocator.py` (pure planner), `invariants.py`, `catalog.py` |
+| `backend/app/services/` | `operations.py` (idempotent atomic runner), donations, requests, allocations, task_actions, dashboard, audit, demo |
+| `backend/app/ai/extractor.py` | Bedrock draft extraction and validation |
+| `backend/tests/` | 98 unit and service tests |
+| `frontend/` | Next.js screens: Dashboard, Donations, Requests & planner, Volunteer tasks, Audit |
+| `template.yaml`, `amplify.yml` | Infrastructure as code; frontend build |
+| `scripts/` | Smoke test, concurrency harness, demo reset |
+| `docs/` | `PLAN.md` (decisions D1–D20), `EVIDENCE.md`, `DEMO_SCRIPT.md`, `SUBMISSION.md` |
 
-This project is built with AI coding assistance (Claude Code). Every design decision, test result and claim
-in this README is reviewed by the author.
+## Built with AI assistance
+
+Implemented with **Claude Code** as a coding partner. Scope, decisions D1–D20, AWS deployment and review were the
+author's; every milestone was reviewed and merged through pull requests. Third-party: FastAPI, Pydantic,
+Mangum, Boto3, the Anthropic Python SDK, Next.js, Tailwind CSS, moto, pytest.
