@@ -239,7 +239,9 @@ def gemini_extract(text: str) -> str:
         "systemInstruction": {"parts": [{"text": SYSTEM + "\n\nReply with ONLY a JSON object matching this JSON Schema:\n"
                                          + json.dumps(OUTPUT_SCHEMA)}]},
         "contents": [{"role": "user", "parts": [{"text": f"<donation_message>\n{text}\n</donation_message>"}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0, "maxOutputTokens": 1024},
+        # Newer Gemini models think before answering and that counts toward maxOutputTokens, so allow room;
+        # temperature is left at the model default (recommended for current Gemini models).
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8192},
     }
     req = urllib.request.Request(
         GEMINI_URL.format(model=settings.gemini_model),
@@ -261,9 +263,11 @@ def gemini_extract(text: str) -> str:
         raise AIUnavailable("Could not reach the fallback AI.") from exc
     try:
         candidate = data["candidates"][0]
-        if candidate.get("finishReason") not in (None, "STOP"):
+        if candidate.get("finishReason") not in (None, "STOP"):  # e.g. MAX_TOKENS, SAFETY
             raise AIUnavailable(f"The fallback AI stopped early ({candidate.get('finishReason')}).")
-        return _strip_fences(candidate["content"]["parts"][0]["text"])
+        # Skip any thought-summary parts; the answer is the last non-thought text part.
+        parts = [p for p in candidate["content"]["parts"] if p.get("text") and not p.get("thought")]
+        return _strip_fences(parts[-1]["text"])
     except (KeyError, IndexError, TypeError) as exc:
         raise AIUnavailable("The fallback AI returned no answer.") from exc
 
