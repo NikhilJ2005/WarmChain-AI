@@ -21,7 +21,12 @@ const blankRow = (catalog: Catalog, prev?: DraftRow): DraftRow => ({
 
 export default function DonationsPage() {
   const { data: catalog, error: catalogError } = useCatalog();
+  // One stable blank row, created once the catalog is known. (Recreating it per render
+  // gave it a new id each time, so the first edit to a fresh form was silently lost.)
   const [rows, setRows] = useState<DraftRow[] | null>(null);
+  useEffect(() => {
+    if (catalog && rows === null) setRows([blankRow(catalog)]);
+  }, [catalog, rows]);
   return (
     <div className="space-y-6">
       <div>
@@ -32,9 +37,8 @@ export default function DonationsPage() {
       </div>
       <ErrorAlert error={catalogError} />
       {catalog && <AiIntake catalog={catalog} onDraft={setRows} />}
-      {catalog && (
-        <DonationForm catalog={catalog} rows={rows ?? [blankRow(catalog)]}
-          setRows={(fn) => setRows((prev) => fn(prev ?? [blankRow(catalog)]))} />
+      {catalog && rows && (
+        <DonationForm catalog={catalog} rows={rows} setRows={(fn) => setRows((prev) => fn(prev ?? rows))} />
       )}
       {catalog && <InventoryCard catalog={catalog} />}
     </div>
