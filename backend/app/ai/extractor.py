@@ -227,21 +227,23 @@ def bedrock_extract(text: str) -> str:
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
-def gemini_extract(text: str) -> str:
-    """Fallback provider (Google Gemini, REST). Same rules; JSON-only output requested; still re-validated."""
+GEMINI_TIMEOUT_S = 22  # Bedrock fails fast (<1 s) here, so the fallback gets most of the 28 s Lambda budget
+
+
+def _gemini_request(settings, text: str, light_thinking: bool) -> dict:
+    import socket
     import urllib.error
     import urllib.request
 
-    settings = get_settings()
-    if not settings.gemini_api_key:
-        raise AIUnavailable("No fallback AI provider is configured.")
+    generation = {"responseMimeType": "application/json", "maxOutputTokens": 8192}
+    if light_thinking:
+        # Faster answers: this extraction does not need deep reasoning.
+        generation["thinkingConfig"] = {"thinkingLevel": "low"}
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM + "\n\nReply with ONLY a JSON object matching this JSON Schema:\n"
                                          + json.dumps(OUTPUT_SCHEMA)}]},
         "contents": [{"role": "user", "parts": [{"text": f"<donation_message>\n{text}\n</donation_message>"}]}],
-        # Newer Gemini models think before answering and that counts toward maxOutputTokens, so allow room;
-        # temperature is left at the model default (recommended for current Gemini models).
-        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8192},
+        "generationConfig": generation,
     }
     req = urllib.request.Request(
         GEMINI_URL.format(model=settings.gemini_model),
@@ -250,17 +252,46 @@ def gemini_extract(text: str) -> str:
         headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
     )
     try:
-        with urllib.request.urlopen(req, timeout=12) as res:
-            data = json.loads(res.read())
+        with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT_S) as res:
+            return json.loads(res.read())
     except urllib.error.HTTPError as exc:
         detail = ""
         try:
             detail = " ".join(str(json.loads(exc.read()).get("error", {}).get("message", "")).split())[:160]
         except Exception:  # noqa: BLE001 - best-effort reason only
             pass
-        raise AIUnavailable(f"The fallback AI returned an error ({exc.code}): {detail}") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise _GeminiHTTPError(exc.code, detail) from exc
+    except (TimeoutError, socket.timeout) as exc:
+        raise AIUnavailable("The fallback AI took too long to answer.") from exc
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, (TimeoutError, socket.timeout)):
+            raise AIUnavailable("The fallback AI took too long to answer.") from exc
         raise AIUnavailable("Could not reach the fallback AI.") from exc
+    except OSError as exc:
+        raise AIUnavailable("Could not reach the fallback AI.") from exc
+
+
+class _GeminiHTTPError(Exception):
+    def __init__(self, code: int, detail: str):
+        super().__init__(f"{code}: {detail}")
+        self.code, self.detail = code, detail
+
+
+def gemini_extract(text: str) -> str:
+    """Fallback provider (Google Gemini, REST). Same rules; JSON-only output requested; still re-validated."""
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise AIUnavailable("No fallback AI provider is configured.")
+    try:
+        try:
+            data = _gemini_request(settings, text, light_thinking=True)
+        except _GeminiHTTPError as first:
+            # Retry only when the model rejected the thinking option itself (not e.g. an invalid key).
+            if first.code != 400 or "think" not in first.detail.lower():
+                raise
+            data = _gemini_request(settings, text, light_thinking=False)
+    except _GeminiHTTPError as exc:
+        raise AIUnavailable(f"The fallback AI returned an error ({exc.code}): {exc.detail}") from exc
     try:
         candidate = data["candidates"][0]
         if candidate.get("finishReason") not in (None, "STOP"):  # e.g. MAX_TOKENS, SAFETY

@@ -317,4 +317,46 @@ def test_gemini_thought_parts_are_skipped(monkeypatch, gemini):
     seen = gemini({"candidates": [{"finishReason": "STOP", "content": {"parts": [
         {"text": "Let me think about the jackets...", "thought": True}, {"text": answer}]}}]})
     assert extractor.parse_donation_text("12 jackets at north").rows[0].quantity == 12
-    assert seen["body"]["generationConfig"]["maxOutputTokens"] == 8192 and "temperature" not in seen["body"]["generationConfig"]
+    cfg = seen["body"]["generationConfig"]
+    assert cfg["maxOutputTokens"] == 8192 and "temperature" not in cfg and cfg["thinkingConfig"] == {"thinkingLevel": "low"}
+
+
+def test_gemini_retries_without_thinking_config_on_400(monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+
+    from app.ai import extractor
+
+    _configure(monkeypatch, bedrock=None)
+    bodies = []
+
+    def fake_urlopen(req, timeout=None):
+        body = json.loads(req.data)
+        bodies.append(body)
+        if "thinkingConfig" in body["generationConfig"]:
+            raise urllib.error.HTTPError("u", 400, "bad", {}, io.BytesIO(b'{"error": {"message": "Unknown field thinkingConfig"}}'))
+        return _FakeHTTP(GEMINI_OK)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert extractor.parse_donation_text("35 blankets").rows[0].quantity == 35
+    assert ["thinkingConfig" in b["generationConfig"] for b in bodies] == [True, False]
+    from app.config import get_settings
+    get_settings.cache_clear()
+
+
+def test_gemini_timeout_says_too_long(monkeypatch):
+    import socket
+    import urllib.error
+    import urllib.request
+
+    from app.ai import extractor
+
+    _configure(monkeypatch, bedrock=None)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=None: (_ for _ in ()).throw(urllib.error.URLError(socket.timeout("timed out"))))
+    with pytest.raises(AIUnavailable) as exc:
+        extractor.gemini_extract("35 blankets")
+    assert "too long" in str(exc.value)
+    assert extractor.GEMINI_TIMEOUT_S == 22
+    from app.config import get_settings
+    get_settings.cache_clear()
