@@ -174,3 +174,13 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   committed** → "Try again" reuses the same Idempotency-Key → replayed, no duplicate; 503 → message + safe retry;
   422 → field-level message; integrity ok afterwards; zero page errors.
 - Full demo rehearsal re-run after the fix: all steps pass.
+
+## 2026-12-20: Deploy of the hardened backend and Amazon Nova
+
+- Deployed with `BedrockModelId=apac.amazon.nova-lite-v1:0`. Live smoke **12/12** on the upgraded stack (FastAPI 0.168 /
+  Starlette 1.11 / Mangum 0.22); unknown route gives the 404 envelope.
+- **Nova Lite also returns `ValidationException: Operation not allowed`** for every message (normal, tricky, injection).
+  With Claude refused the same way, Bedrock is blocked for this account as a whole, consistent with the pending
+  account verification first seen on CloudShell. All 5 attempts: 503 `AI_UNAVAILABLE`, **nothing written**,
+  integrity ok.
+- Reset to clean demo data afterwards (3 lots, 4 requests, 0 tasks).

@@ -77,6 +77,12 @@ items are listed, and a missing collection point must be chosen by the organizer
 - **Fails safe:** a timeout, refusal or malformed answer returns `503 AI_UNAVAILABLE`, and manual entry always works.
 - **No API keys:** the Lambda calls Bedrock with its least-privilege IAM role and temporary credentials.
 
+> **Status on the hackathon account:** the integration is built and tested (stubbed model in tests; the real Bedrock
+> request path exercised end to end), but this new AWS account currently gets `Operation not allowed` from Bedrock
+> for **every** model (Claude and Amazon Nova), consistent with account verification still in progress. The app
+> handles it exactly as designed: `503 AI_UNAVAILABLE`, nothing written, manual entry works. Once Bedrock access is
+> granted, it works with no code change (`BedrockModelId=apac.amazon.nova-lite-v1:0` is already configured).
+
 <img src="docs/screenshots/ai-intake.png" width="70%" alt="AI draft: 3 rows, warnings, collection point to choose">
 
 ## Architecture

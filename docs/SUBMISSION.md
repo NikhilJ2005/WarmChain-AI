@@ -23,9 +23,12 @@ reconcile" check and an audit log show that every blanket is counted exactly onc
   are never applied twice and the audit trail can't diverge from the data.
 - **AWS Lambda + Amazon API Gateway (HTTP API):** a FastAPI backend (Python 3.13, arm64). Concurrent requests
   really do run in parallel, which is what makes the race tests meaningful.
-- **Amazon Bedrock (Claude Haiku 5.5):** drafts donation rows from free text with a JSON-schema constrained output.
-  It is read-only by design: output is re-validated, uncertain fields are flagged for the organizer, failures
-  fall back to manual entry, and it is called through an IAM role with no API keys.
+- **Amazon Bedrock (Claude Haiku 5.5 or Amazon Nova Lite, chosen by a deploy parameter):** drafts donation rows from
+  free text with a schema-constrained output. It is read-only by design: output is re-validated, uncertain fields
+  are flagged for the organizer, failures fall back to manual entry, and it is called through an IAM role with no
+  API keys. *Honest status:* on our new hackathon account Bedrock currently refuses every model ("Operation not
+  allowed", consistent with pending account verification), so the live demo shows the safe fallback. The integration
+  is covered by tests and works without code changes once access is granted.
 - **AWS SAM:** one template defines the four tables (plus a GSI for the volunteer board), the function, the API
   and least-privilege IAM. **AWS Amplify Hosting** serves the Next.js frontend from `main`.
 
@@ -43,6 +46,9 @@ reconcile" check and an audit log show that every blanket is counted exactly onc
 - The planner is a priority-based feasible allocator, not a global optimiser; no routing.
 - Receipts instead of DynamoDB client request tokens, chosen deliberately so that legitimate client retries are
   never rejected.
+- Robustness evidence beyond unit tests: an 8,000-step chaos soak (0 server errors, 0 invariant violations) and
+  browser tests with injected failures (API down, lost responses, retries). They found and fixed two real bugs
+  before submission.
 
 ## AI tools used
 Built with **Claude Code** as a coding assistant. I set the scope, made the design decisions (logged as D1–D20 in
