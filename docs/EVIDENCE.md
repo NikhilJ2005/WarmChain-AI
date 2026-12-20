@@ -151,3 +151,14 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   wins), audit history Approved → Claimed → Collected → Delivered; integrity ok, zero page errors.
 - **Live AWS regression** on the current deployment: smoke **12/12**, races **10/10** (5 claim + 5 approval),
   integrity ok; then reset to the clean demo data (3 lots, 4 requests, 0 tasks, balances reconcile).
+
+## 2026-12-20: Chaos testing (model-based, moto)
+
+- `tests/service/test_chaos.py` (in CI): 12 seeded sequences × 120 random steps of every operation by 2 organizers
+  and 3 volunteers, mixing sensible next steps with chaos (stale versions, wrong roles, invalid input, tampered
+  quantities, replays with the same and a different payload). After **every** step all invariants must hold and no
+  response may be 5xx.
+- Soak (`scripts/chaos_soak.py`), 40 × 200 = **8,000 steps**: 3,033 successful operations (637 approvals,
+  432 claims, 168 collects, 139 deliveries, 324 cancels, 98 releases, 43 redirects, 316 donations, 461 requests),
+  2,844 correct rejections (1,180 × 409, 1,103 × 403, 561 × 422), **0 server errors, 0 invariant violations**, every
+  replay identical and not re-applied.
