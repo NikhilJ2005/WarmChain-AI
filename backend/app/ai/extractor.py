@@ -286,9 +286,10 @@ def gemini_extract(text: str) -> str:
         try:
             data = _gemini_request(settings, text, light_thinking=True)
         except _GeminiHTTPError as first:
-            if first.code != 400:
+            # Retry only when the model rejected the thinking option itself (not e.g. an invalid key).
+            if first.code != 400 or "think" not in first.detail.lower():
                 raise
-            data = _gemini_request(settings, text, light_thinking=False)  # model may not accept thinkingConfig
+            data = _gemini_request(settings, text, light_thinking=False)
     except _GeminiHTTPError as exc:
         raise AIUnavailable(f"The fallback AI returned an error ({exc.code}): {exc.detail}") from exc
     try:
