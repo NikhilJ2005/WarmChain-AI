@@ -1,8 +1,10 @@
 # Security notes
 
 ## Design
-- **No long-lived secrets.** The Lambda reaches DynamoDB and Bedrock through a least-privilege IAM role with
-  temporary credentials; the repo and the website build contain no keys. The demo reset key is a NoEcho stack
+- **No long-lived AWS secrets.** The Lambda reaches DynamoDB and Bedrock through a least-privilege IAM role with
+  temporary credentials; the repo and the website build contain no keys. The one external secret, the optional
+  Gemini fallback key, is a NoEcho stack parameter, sent only in an HTTPS header (never in a URL), and never
+  returned by the API (tested). Production would move it to AWS Secrets Manager. The demo reset key is a NoEcho stack
   parameter and is never committed or built into the frontend.
 - **Every write is validated and conditional.** Pydantic schemas (closed vocabularies, strict integers, no extra
   fields), then DynamoDB condition expressions inside one transaction. A failure writes nothing.

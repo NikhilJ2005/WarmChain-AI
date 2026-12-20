@@ -184,3 +184,12 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   account verification first seen on CloudShell. All 5 attempts: 503 `AI_UNAVAILABLE`, **nothing written**,
   integrity ok.
 - Reset to clean demo data afterwards (3 lots, 4 requests, 0 tasks).
+
+## 2026-12-20: Bedrock blocked account-wide (Playground too); Gemini fallback added
+
+- The Bedrock **Playground** (console, author's own login, a third provider's model) also returned
+  `Error 400 Operation not allowed`, so the block is account-level, independent of the app and its IAM role.
+- Added a provider chain: Bedrock first, then Google Gemini (REST, JSON-only output, same strict re-validation),
+  then manual entry. The key travels in a header, never in the URL, and never appears in any API response (tested).
+  The real Gemini request was sent with a fake key: Google rejected only the key ("API key not valid"), so the
+  request format is accepted. **132 tests pass.**

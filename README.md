@@ -75,7 +75,9 @@ items are listed, and a missing collection point must be chosen by the organizer
 - **Read-only:** the parse endpoint has no write path. Only the organizer's normal, validated confirm changes stock.
 - **Untrusted input:** the message is wrapped as data; output is JSON-schema constrained, then re-validated.
 - **Fails safe:** a timeout, refusal or malformed answer returns `503 AI_UNAVAILABLE`, and manual entry always works.
-- **No API keys:** the Lambda calls Bedrock with its least-privilege IAM role and temporary credentials.
+- **Provider fallback chain:** Amazon Bedrock first (IAM role, no API keys); if Bedrock is unavailable, an optional
+  fallback provider (Google Gemini, key passed as a hidden NoEcho deploy parameter); if both fail, manual entry.
+  The draft says which provider produced it.
 
 > **Status on the hackathon account:** the integration is built and tested (stubbed model in tests; the real Bedrock
 > request path exercised end to end), but this new AWS account currently gets `Operation not allowed` from Bedrock
@@ -185,10 +187,12 @@ Interactive docs are at `/api/v1/docs`.
   streamed to an analytics store for the audit.
 - **The planner is a priority-based feasible allocator**, not a global optimiser (no routing or fairness balancing).
 - **One workspace, one region**, and synthetic data only. No real beneficiary information is stored.
-- **AI drafting is not live on the hackathon account.** Bedrock answers `Operation not allowed` for every model we
-  tried (Claude Haiku 5.5 and Amazon Nova Lite), consistent with new-account verification still pending. The
-  feature is built and tested, and the app degrades safely: the AI box reports it is unavailable, **nothing is
-  written**, and manual entry covers the full workflow. It needs no code change once access is granted.
+- **Bedrock is blocked on the hackathon account.** It answers `Operation not allowed` for every model we tried
+  (Claude Haiku 5.5, Amazon Nova Lite, and in the Bedrock Playground itself), consistent with new-account
+  verification still pending. The app therefore drafts with the **Gemini fallback**, and still degrades safely to
+  manual entry if that fails. Once Bedrock access is granted it becomes the primary provider again, with no code change.
+- The fallback provider needs one external API key, stored as a NoEcho stack parameter (visible to account admins
+  in the Lambda configuration). Production would use AWS Secrets Manager with rotation.
 - The configured `apac.` Nova inference profile may serve requests from other Asia-Pacific regions; a single-region
   model would be used where strict data residency matters.
 

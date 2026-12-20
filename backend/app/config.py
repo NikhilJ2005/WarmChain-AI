@@ -38,6 +38,8 @@ class Settings:
     bedrock_model_id: str | None
     cors_origins: tuple[str, ...]
     demo_reset_key: str | None  # reset is disabled unless a key of 12+ characters is configured
+    gemini_api_key: str | None  # optional fallback AI provider when Bedrock is unavailable
+    gemini_model: str
 
 
 def _table(env_name: str, prefix: str, suffix: str) -> str:
@@ -62,4 +64,6 @@ def get_settings() -> Settings:
         bedrock_model_id=os.environ.get("BEDROCK_MODEL_ID") or None,
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         demo_reset_key=os.environ.get("DEMO_RESET_KEY") or None,
+        gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
+        gemini_model=os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash",
     )

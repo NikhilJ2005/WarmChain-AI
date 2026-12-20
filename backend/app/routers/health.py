@@ -36,6 +36,7 @@ def health() -> JSONResponse:
             "configured": settings.bedrock_model_id is not None,
             "model_id": settings.bedrock_model_id,
             "checked": False,
+            "fallback": settings.gemini_model if settings.gemini_api_key else None,
         },
     }
     return JSONResponse(status_code=200 if db_ok else 503, content=body)
