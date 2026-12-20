@@ -307,3 +307,14 @@ def test_gemini_only_configuration_is_used_directly(monkeypatch, gemini):
     _configure(monkeypatch, bedrock=None)
     gemini()
     assert extractor.parse_donation_text("35 blankets at central").rows[0].quantity == 35
+
+
+def test_gemini_thought_parts_are_skipped(monkeypatch, gemini):
+    from app.ai import extractor
+
+    _configure(monkeypatch, bedrock=None)
+    answer = json.dumps({"rows": [{"item_type": "jacket", "quantity": 12, "collection_point": "north"}], "warnings": [], "unsupported_items": []})
+    seen = gemini({"candidates": [{"finishReason": "STOP", "content": {"parts": [
+        {"text": "Let me think about the jackets...", "thought": True}, {"text": answer}]}}]})
+    assert extractor.parse_donation_text("12 jackets at north").rows[0].quantity == 12
+    assert seen["body"]["generationConfig"]["maxOutputTokens"] == 8192 and "temperature" not in seen["body"]["generationConfig"]
