@@ -162,3 +162,15 @@ Command: `python scripts/concurrency_harness.py <ApiBaseUrl> --trials 20 --out d
   432 claims, 168 collects, 139 deliveries, 324 cancels, 98 releases, 43 redirects, 316 donations, 461 requests),
   2,844 correct rejections (1,180 × 409, 1,103 × 403, 561 × 422), **0 server errors, 0 invariant violations**, every
   replay identical and not re-applied.
+
+## 2026-12-20: Frontend resilience (real browser, injected network failures)
+
+- **Bug found and fixed:** on a fresh Donations form, the first keystroke in Quantity was silently lost (typing "35"
+  stored "5"). The blank row was recreated with a new id on every render (regression from the AI-draft change), so
+  the first edit targeted a row that no longer existed. It is now created once; a regression check types "35" and
+  asserts "35".
+- `scripts/resilience_browser.js`, all passing: API down shows "Cannot reach the WarmChain API" on all 5 screens (no
+  blank page); slow API + triple click locks the button and saves exactly one lot; **response lost after the server
+  committed** → "Try again" reuses the same Idempotency-Key → replayed, no duplicate; 503 → message + safe retry;
+  422 → field-level message; integrity ok afterwards; zero page errors.
+- Full demo rehearsal re-run after the fix: all steps pass.
